@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 
+import 'connection/database_connection.dart';
 import 'daos/cards_dao.dart';
 import 'daos/categories_dao.dart';
 import 'daos/institutions_dao.dart';
@@ -9,7 +9,6 @@ import 'daos/recurring_dao.dart';
 import 'daos/transactions_dao.dart';
 import 'daos/users_dao.dart';
 import 'enums.dart';
-import 'services/database_backup_service.dart';
 import 'tables.dart';
 
 part 'app_database.drift.dart';
@@ -43,11 +42,11 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase({
     QueryExecutor? executor,
     this.seedDefaultUser = true,
-  }) : super(executor ?? _openDefaultConnection());
+  }) : super(executor ?? openDefaultConnection());
 
   factory AppDatabase.inMemory({bool seedDefaultUser = false}) {
     return AppDatabase(
-      executor: NativeDatabase.memory(),
+      executor: openInMemoryConnection(),
       seedDefaultUser: seedDefaultUser,
     );
   }
@@ -148,12 +147,5 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_recurring_user_due ON recurring_transactions (user_code, next_due_date);',
     );
-  }
-
-  static LazyDatabase _openDefaultConnection() {
-    return LazyDatabase(() async {
-      final dbFile = await DatabaseBackupService.resolveMainDatabaseFile();
-      return NativeDatabase.createInBackground(dbFile);
-    });
   }
 }
