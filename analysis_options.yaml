@@ -12,6 +12,8 @@ analyzer:
     - "**/*.drift.dart"
     - build/**
     - android/**
+    - web/**
+    - linux/**
 
 linter:
   rules:

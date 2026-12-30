@@ -103,6 +103,38 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
     }
 
     final safeIndex = currentTab.clamp(0, _pages.length - 1);
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    if (isWide) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 0, 20),
+                child: _DesktopSideNav(
+                  currentIndex: safeIndex,
+                  onSelected: (index) =>
+                      ref.read(activeNavigationTabProvider.notifier).setTab(index),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 920),
+                    child: IndexedStack(
+                      index: safeIndex,
+                      children: _pages,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       extendBody: true,
@@ -120,6 +152,123 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
         currentIndex: safeIndex,
         onSelected: (index) =>
             ref.read(activeNavigationTabProvider.notifier).setTab(index),
+      ),
+    );
+  }
+}
+
+class _DesktopSideNav extends StatelessWidget {
+  const _DesktopSideNav({
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (icon: LucideIcons.house, label: 'Início'),
+      (icon: LucideIcons.creditCard, label: 'Crédito'),
+      (icon: LucideIcons.trendingUp, label: 'Investimentos'),
+    ];
+
+    return Container(
+      width: 212,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.inkBlack,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 22),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentLime,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    LucideIcons.wallet,
+                    size: 17,
+                    color: AppColors.inkBlack,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Violet Spend',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.itemTitle.copyWith(
+                      color: AppColors.textOnDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...List.generate(items.length, (index) {
+            final item = items[index];
+            final selected = index == currentIndex;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: selected ? AppColors.accentLime : Colors.transparent,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  onTap: () => onSelected(index),
+                  customBorder: const StadiumBorder(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 18,
+                          color: selected
+                              ? AppColors.inkBlack
+                              : AppColors.textOnDark,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          item.label,
+                          style: AppTypography.button(
+                            color: selected
+                                ? AppColors.inkBlack
+                                : AppColors.textOnDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              '100% offline',
+              style: AppTypography.subtitle.copyWith(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
