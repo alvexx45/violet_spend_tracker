@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -27,7 +25,9 @@ class NotificationService {
   bool _initialized = false;
 
   Future<void> initialize() async {
-    if (_initialized || kIsWeb || !Platform.isAndroid) {
+    if (_initialized ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
 
@@ -62,7 +62,7 @@ class NotificationService {
   }
 
   Future<bool> ensurePermissionGranted() async {
-    if (kIsWeb || !Platform.isAndroid) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return false;
     }
     await initialize();
@@ -102,7 +102,7 @@ class NotificationService {
     required List<RecurringTransaction> recurringItems,
     required List<InvoiceMonthlyView> pendingInvoices,
   }) async {
-    if (kIsWeb || !Platform.isAndroid) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     await initialize();
@@ -181,6 +181,46 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
       }
+    }
+
+    // Lembretes quinzenais (a cada 14 dias) para manter consistência nos investimentos
+    await scheduleBiweeklyInvestmentReminders(details: details);
+  }
+
+  Future<void> scheduleBiweeklyInvestmentReminders({
+    NotificationDetails? details,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await initialize();
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final enabled = await androidPlugin?.areNotificationsEnabled() ?? false;
+    if (!enabled) {
+      return;
+    }
+
+    final resolvedDetails = details ?? _buildDetails();
+    final now = tz.TZDateTime.now(tz.local);
+    // Agenda os próximos 6 lembretes quinzenais (14 em 14 dias às 9h)
+    for (var i = 1; i <= 6; i++) {
+      final target = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + (14 * i),
+        9,
+        0,
+      );
+      await _plugin.zonedSchedule(
+        40000 + i,
+        'Hora de revisar seus investimentos',
+        'Já se passaram 2 semanas. Acompanhe suas metas e faça um novo aporte.',
+        target,
+        resolvedDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
     }
   }
 }

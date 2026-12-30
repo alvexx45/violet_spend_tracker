@@ -11,6 +11,48 @@ part 'cards_dao.drift.dart';
 class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
   CardsDao(super.db);
 
+  /// Paleta exclusiva para diferenciar cartões de crédito.
+  static const List<int> cardPaletteHex = [
+    0xFF7B1FA2, // Roxo
+    0xFF141414, // Preto
+    0xFF1565C0, // Azul
+    0xFFC8286B, // Magenta
+    0xFF00695C, // Esmeralda
+    0xFFE65100, // Laranja
+    0xFF283593, // Índigo
+    0xFF455A64, // Grafite
+    0xFF880E4F, // Bordô
+    0xFF0277BD, // Oceano
+  ];
+
+  Future<Set<int>> getUsedCardColors(int userCode, {int? excludeCardCode}) async {
+    final cards = await (select(creditCards)
+          ..where((tbl) => tbl.userCode.equals(userCode)))
+        .get();
+    return cards
+        .where((c) => excludeCardCode == null || c.code != excludeCardCode)
+        .map((c) => c.colorHex)
+        .toSet();
+  }
+
+  Future<int> _resolveCardColor(
+    int userCode,
+    int? preferredColorHex, {
+    int? excludeCardCode,
+  }) async {
+    final used = await getUsedCardColors(
+      userCode,
+      excludeCardCode: excludeCardCode,
+    );
+    if (preferredColorHex != null && !used.contains(preferredColorHex)) {
+      return preferredColorHex;
+    }
+    return cardPaletteHex.firstWhere(
+      (hex) => !used.contains(hex),
+      orElse: () => preferredColorHex ?? cardPaletteHex.first,
+    );
+  }
+
   Future<int> createCreditCard({
     required int userCode,
     required String name,
@@ -18,12 +60,14 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     required int limitCents,
     required int closingDay,
     required int dueDay,
-  }) {
+    int? colorHex,
+  }) async {
     _validateCardFields(
       limitCents: limitCents,
       closingDay: closingDay,
       dueDay: dueDay,
     );
+    final resolvedColor = await _resolveCardColor(userCode, colorHex);
 
     return into(creditCards).insert(
       CreditCardsCompanion.insert(
@@ -33,6 +77,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         limitCents: limitCents,
         closingDay: closingDay,
         dueDay: dueDay,
+        colorHex: Value(resolvedColor),
       ),
     );
   }
@@ -44,12 +89,24 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     required int limitCents,
     required int closingDay,
     required int dueDay,
+    int? colorHex,
   }) async {
     _validateCardFields(
       limitCents: limitCents,
       closingDay: closingDay,
       dueDay: dueDay,
     );
+
+    final existing = await (select(creditCards)
+          ..where((tbl) => tbl.code.equals(code)))
+        .getSingleOrNull();
+    final resolvedColor = existing != null
+        ? await _resolveCardColor(
+            existing.userCode,
+            colorHex ?? existing.colorHex,
+            excludeCardCode: code,
+          )
+        : (colorHex ?? cardPaletteHex.first);
 
     await (update(creditCards)..where((tbl) => tbl.code.equals(code))).write(
       CreditCardsCompanion(
@@ -58,6 +115,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         limitCents: Value(limitCents),
         closingDay: Value(closingDay),
         dueDay: Value(dueDay),
+        colorHex: Value(resolvedColor),
       ),
     );
   }
@@ -84,6 +142,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         c.limit_cents,
         c.closing_day,
         c.due_day,
+        c.color_hex,
         COALESCE((
           SELECT SUM(e.value_cents)
           FROM expenses e
@@ -109,6 +168,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
           limitCents: row.read<int>('limit_cents'),
           closingDay: row.read<int>('closing_day'),
           dueDay: row.read<int>('due_day'),
+          colorHex: row.read<int>('color_hex'),
         );
         return CreditCardLimitSummary(
           card: card,
@@ -131,6 +191,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         c.limit_cents,
         c.closing_day,
         c.due_day,
+        c.color_hex,
         COALESCE((
           SELECT SUM(e.value_cents)
           FROM expenses e
@@ -157,6 +218,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         limitCents: row.read<int>('limit_cents'),
         closingDay: row.read<int>('closing_day'),
         dueDay: row.read<int>('due_day'),
+        colorHex: row.read<int>('color_hex'),
       );
       return CreditCardLimitSummary(
         card: card,
@@ -281,6 +343,37 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         paidAt: Value(timestamp),
       ),
     );
+  }
+
+  Future<InvoicePeriod> getNextUnpaidInvoicePeriod(int creditCardCode) async {
+    final unpaid = await (select(invoices)
+          ..where(
+            (tbl) =>
+                tbl.creditCardCode.equals(creditCardCode) &
+                tbl.status.equalsValue(InvoiceStatus.paid).not(),
+          )
+          ..orderBy([
+            (tbl) => OrderingTerm.asc(tbl.referenceYear),
+            (tbl) => OrderingTerm.asc(tbl.referenceMonth),
+          ]))
+        .get();
+    for (final inv in unpaid) {
+      final total = await getInvoiceTotalCents(inv.code);
+      if (total > 0) {
+        return InvoicePeriod(
+          month: inv.referenceMonth,
+          year: inv.referenceYear,
+        );
+      }
+    }
+    if (unpaid.isNotEmpty) {
+      return InvoicePeriod(
+        month: unpaid.first.referenceMonth,
+        year: unpaid.first.referenceYear,
+      );
+    }
+    final now = DateTime.now();
+    return InvoicePeriod(month: now.month, year: now.year);
   }
 
   /// Lista faturas não pagas com despesas registradas para alertas de vencimento.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/database/daos/cards_dao.dart';
 import '../../core/database/providers/database_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -44,6 +45,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
   late final TextEditingController _limitController;
   late final TextEditingController _closingDayController;
   late final TextEditingController _dueDayController;
+  late int _selectedColorHex;
   bool _isSaving = false;
 
   bool get _isEditing => widget.existingCard != null;
@@ -63,6 +65,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
     _dueDayController = TextEditingController(
       text: card != null ? '${card.dueDay}' : '17',
     );
+    _selectedColorHex = card?.colorHex ?? CardsDao.cardPaletteHex.first;
   }
 
   @override
@@ -136,6 +139,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
           limitCents: limitCents,
           closingDay: closingDay,
           dueDay: dueDay,
+          colorHex: _selectedColorHex,
         );
       } else {
         final userCode = await ref.read(activeUserCodeProvider.future);
@@ -146,6 +150,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
           limitCents: limitCents,
           closingDay: closingDay,
           dueDay: dueDay,
+          colorHex: _selectedColorHex,
         );
         ref.read(selectedCardCodeProvider.notifier).selectCard(createdCode);
       }
@@ -168,6 +173,23 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final existingCards =
+        ref.watch(cardLimitSummariesProvider).value ?? const [];
+    final usedColors = existingCards
+        .where(
+          (s) =>
+              widget.existingCard == null ||
+              s.card.code != widget.existingCard!.code,
+        )
+        .map((s) => s.card.colorHex)
+        .toSet();
+    final availableColors = CardsDao.cardPaletteHex
+        .where((hex) => !usedColors.contains(hex) || hex == _selectedColorHex)
+        .toList();
+    if (!_isEditing && usedColors.contains(_selectedColorHex) && availableColors.isNotEmpty) {
+      _selectedColorHex = availableColors.first;
+    }
+
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -243,6 +265,38 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                 selectedName: _selectedInstitution,
                 onSelected: (name) =>
                     setState(() => _selectedInstitution = name),
+              ),
+              const SizedBox(height: 16),
+              Text('Cor exclusiva do cartão', style: AppTypography.subtitle),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: availableColors.map((hex) {
+                  final selected = _selectedColorHex == hex;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedColorHex = hex),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Color(hex),
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(color: AppColors.inkBlack, width: 3)
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: selected
+                          ? const Icon(
+                              LucideIcons.check,
+                              size: 15,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 16),
               Text('Limite total do cartão', style: AppTypography.subtitle),

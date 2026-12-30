@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,18 +13,37 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../core/widgets/circular_icon_button.dart';
-import '../../core/widgets/limit_progress_bar.dart';
 import '../../core/widgets/pill_action_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../transactions/transaction_form_sheet.dart';
 import 'card_form_sheet.dart';
 
-class CardsScreen extends ConsumerWidget {
+class CardsScreen extends ConsumerStatefulWidget {
   const CardsScreen({super.key});
+
+  @override
+  ConsumerState<CardsScreen> createState() => _CardsScreenState();
+}
+
+class _CardsScreenState extends ConsumerState<CardsScreen> {
+  final PageController _cardPageController = PageController();
+  int? _lastResolvedCardCode;
+
+  @override
+  void dispose() {
+    _cardPageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectNextUnpaidPeriod(int cardCode) async {
+    final db = ref.read(appDatabaseProvider);
+    final nextPeriod = await db.cardsDao.getNextUnpaidInvoicePeriod(cardCode);
+    if (!mounted) return;
+    ref.read(selectedInvoicePeriodProvider.notifier).setPeriod(nextPeriod);
+  }
 
   Future<void> _confirmPayInvoice(
     BuildContext context,
-    WidgetRef ref,
     InvoiceMonthlyView invoiceView,
   ) async {
     final invoice = invoiceView.invoice;
@@ -43,7 +64,7 @@ class CardsScreen extends ConsumerWidget {
         return AlertDialog(
           title: Text('Pagar fatura?', style: AppTypography.sectionTitle),
           content: Text(
-            'A fatura de $monthLabel ($formattedTotal) será marcada como paga hoje, liberando o limite no cartão ${invoiceView.card.name} e debitando o valor do saldo em conta.',
+            'A fatura de $monthLabel ($formattedTotal) será marcada como paga hoje, liberando o limite no cartão ${invoiceView.card.name} e debitando o valor de ${invoiceView.card.institution}.',
             style: AppTypography.subtitle.copyWith(color: AppColors.inkBlack),
           ),
           actions: [
@@ -62,20 +83,43 @@ class CardsScreen extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(appDatabaseProvider);
-      await db.cardsDao.payInvoice(invoice.code);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Fatura paga. $formattedTotal liberados no limite.'),
-          ),
+      try {
+        final db = ref.read(appDatabaseProvider);
+        await db.cardsDao.payInvoice(invoice.code);
+        ref.invalidate(cardLimitSummariesProvider);
+        ref.invalidate(pendingInvoicesProvider);
+        ref.invalidate(institutionBalancesProvider);
+        ref.invalidate(availableBalanceCentsProvider);
+        ref.invalidate(
+          monthlyInvoiceProvider((
+            creditCardCode: invoiceView.card.code,
+            month: invoiceView.period.month,
+            year: invoiceView.period.year,
+          )),
         );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Fatura de $monthLabel paga. $formattedTotal liberados no limite e debitados de ${invoiceView.card.institution}.',
+              ),
+            ),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erro ao pagar fatura: $error'),
+            ),
+          );
+        }
       }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final cardsAsync = ref.watch(cardLimitSummariesProvider);
     final selectedCode = ref.watch(selectedCardCodeProvider);
     final period = ref.watch(selectedInvoicePeriodProvider);
@@ -159,11 +203,19 @@ class CardsScreen extends ConsumerWidget {
                   );
                 }
 
-                final activeSummary = summaries.firstWhere(
-                  (s) => s.card.code == selectedCode,
-                  orElse: () => summaries.first,
-                );
+                var activeIndex = summaries
+                    .indexWhere((s) => s.card.code == selectedCode);
+                if (activeIndex < 0) activeIndex = 0;
+
+                final activeSummary = summaries[activeIndex];
                 final activeCard = activeSummary.card;
+
+                if (_lastResolvedCardCode != activeCard.code) {
+                  _lastResolvedCardCode = activeCard.code;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    unawaited(_selectNextUnpaidPeriod(activeCard.code));
+                  });
+                }
 
                 final invoiceAsync = ref.watch(
                   monthlyInvoiceProvider((
@@ -176,341 +228,318 @@ class CardsScreen extends ConsumerWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Seletor horizontal de cartões
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: summaries.map((summary) {
-                          final isSelected =
-                              summary.card.code == activeCard.code;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () => ref
-                                  .read(selectedCardCodeProvider.notifier)
-                                  .selectCard(summary.card.code),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: ShapeDecoration(
-                                  color: isSelected
-                                      ? AppColors.inkBlack
-                                      : AppColors.surfaceNeutral,
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: Text(
-                                  summary.card.name,
-                                  style: AppTypography.button(
-                                    color: isSelected
-                                        ? AppColors.textOnDark
-                                        : AppColors.inkBlack,
-                                  ),
-                                ),
-                              ),
+                    // Slider de cartões de crédito com cor exclusiva por cartão
+                    SizedBox(
+                      height: 214,
+                      child: PageView.builder(
+                        controller: _cardPageController,
+                        itemCount: summaries.length,
+                        onPageChanged: (index) {
+                          final cardCode = summaries[index].card.code;
+                          ref
+                              .read(selectedCardCodeProvider.notifier)
+                              .selectCard(cardCode);
+                        },
+                        itemBuilder: (context, index) {
+                          final summary = summaries[index];
+                          return _CreditCardSliderTile(
+                            summary: summary,
+                            onEditTap: () => CardFormSheet.show(
+                              context,
+                              existingCard: summary.card,
                             ),
                           );
-                        }).toList(),
+                        },
                       ),
                     ),
 
-                    const SizedBox(height: 18),
-
-                    // Card pastelPink de limite disponível
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                      decoration: BoxDecoration(
-                        color: AppColors.pastelPink,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.cardRadius),
+                    if (summaries.length > 1) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(summaries.length, (index) {
+                          final isActive = index == activeIndex;
+                          final dotColor = Color(summaries[index].card.colorHex);
+                          return GestureDetector(
+                            onTap: () {
+                              _cardPageController.animateToPage(
+                                index,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                              );
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              width: isActive ? 20 : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? dotColor
+                                    : const Color(0xFFD8DBE0),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            ),
+                          );
+                        }),
                       ),
+                    ],
+
+                    const SizedBox(height: AppSpacing.sectionGap),
+
+                    // Navegador de faturas por mês/ano (aceita clique e deslize horizontal)
+                    GestureDetector(
+                      onHorizontalDragEnd: (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        if (velocity < -180) {
+                          ref
+                              .read(selectedInvoicePeriodProvider.notifier)
+                              .next();
+                        } else if (velocity > 180) {
+                          ref
+                              .read(selectedInvoicePeriodProvider.notifier)
+                              .previous();
+                        }
+                      },
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
+                              CircularIconButton(
+                                icon: LucideIcons.chevronLeft,
+                                onTap: () => ref
+                                    .read(
+                                      selectedInvoicePeriodProvider.notifier,
+                                    )
+                                    .previous(),
+                              ),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${activeCard.name} • ${activeCard.institution}',
+                                      DateFormatter.formatMonthYear(
+                                        period.month,
+                                        period.year,
+                                      ),
+                                      textAlign: TextAlign.center,
                                       style: AppTypography.sectionTitle,
                                     ),
-                                    const SizedBox(height: 2),
                                     Text(
-                                      'Fecha dia ${activeCard.closingDay} • Vence dia ${activeCard.dueDay}',
-                                      style: AppTypography.subtitle,
+                                      'Deslize ou use as setas',
+                                      textAlign: TextAlign.center,
+                                      style: AppTypography.subtitle
+                                          .copyWith(fontSize: 12),
                                     ),
                                   ],
                                 ),
                               ),
                               CircularIconButton(
-                                icon: LucideIcons.pencil,
-                                backgroundColor: AppColors.progressTrack,
-                                iconColor: AppColors.inkBlack,
-                                tooltip: 'Editar cartão',
-                                onTap: () => CardFormSheet.show(
-                                  context,
-                                  existingCard: activeCard,
-                                ),
+                                icon: LucideIcons.chevronRight,
+                                onTap: () => ref
+                                    .read(
+                                      selectedInvoicePeriodProvider.notifier,
+                                    )
+                                    .next(),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
-                          Text(
-                            'Limite disponível',
-                            style: AppTypography.subtitle,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            CurrencyFormatter.formatCents(
-                              activeSummary.availableCents,
+                          const SizedBox(height: 16),
+                          invoiceAsync.when(
+                            loading: () => const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(child: CircularProgressIndicator()),
                             ),
-                            style: AppTypography.cardMetric,
-                          ),
-                          const SizedBox(height: 14),
-                          LimitProgressBar(progress: activeSummary.usedProgress),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${CurrencyFormatter.formatCents(activeSummary.committedCents)} de ${CurrencyFormatter.formatCents(activeSummary.limitCents)}',
-                                style: AppTypography.subtitleTabular.copyWith(
-                                  color: AppColors.inkBlack,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                '${activeSummary.usedPercentage}% comprometido',
-                                style: AppTypography.subtitleTabular.copyWith(
-                                  color: AppColors.progressFill,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.sectionGap),
-
-                    // Navegador de faturas por mês/ano
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        CircularIconButton(
-                          icon: LucideIcons.chevronLeft,
-                          onTap: () => ref
-                              .read(selectedInvoicePeriodProvider.notifier)
-                              .previous(),
-                        ),
-                        Column(
-                          children: [
-                            Text(
-                              DateFormatter.formatMonthYear(
-                                period.month,
-                                period.year,
-                              ),
-                              style: AppTypography.sectionTitle,
-                            ),
-                            Text(
-                              'Competência da fatura',
+                            error: (err, _) => Text(
+                              'Erro ao carregar fatura: $err',
                               style: AppTypography.subtitle,
                             ),
-                          ],
-                        ),
-                        CircularIconButton(
-                          icon: LucideIcons.chevronRight,
-                          onTap: () => ref
-                              .read(selectedInvoicePeriodProvider.notifier)
-                              .next(),
-                        ),
-                      ],
-                    ),
+                            data: (invoiceView) {
+                              if (invoiceView == null) {
+                                return const SizedBox.shrink();
+                              }
 
-                    const SizedBox(height: 16),
-
-                    // Resumo da fatura mensal + botão Pagar fatura
-                    invoiceAsync.when(
-                      loading: () => const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                      error: (err, _) => Text(
-                        'Erro ao carregar fatura: $err',
-                        style: AppTypography.subtitle,
-                      ),
-                      data: (invoiceView) {
-                        if (invoiceView == null) {
-                          return const SizedBox.shrink();
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              padding:
-                                  const EdgeInsets.all(AppSpacing.cardPadding),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceNeutral,
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.cardRadius,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Total da fatura',
-                                        style: AppTypography.subtitle,
-                                      ),
-                                      _InvoiceStatusBadge(view: invoiceView),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    CurrencyFormatter.formatCents(
-                                      invoiceView.totalCents,
+                                  Container(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.cardPadding,
                                     ),
-                                    style: AppTypography.cardMetric,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    invoiceView.isPaid &&
-                                            invoiceView.invoice?.paidAt != null
-                                        ? 'Paga em ${DateFormatter.formatShortDate(invoiceView.invoice!.paidAt!)}'
-                                        : 'Vencimento em ${DateFormatter.formatShortDate(invoiceView.dueDate)}',
-                                    style: AppTypography.subtitle,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: PillActionButton(
-                                          label: invoiceView.isPaid
-                                              ? 'Fatura quitada'
-                                              : 'Pagar fatura',
-                                          icon: LucideIcons.circleCheck,
-                                          onPressed: invoiceView.canBePaid
-                                              ? () => _confirmPayInvoice(
-                                                    context,
-                                                    ref,
-                                                    invoiceView,
-                                                  )
-                                              : null,
-                                        ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceNeutral,
+                                      borderRadius: BorderRadius.circular(
+                                        AppSpacing.cardRadius,
                                       ),
-                                      const SizedBox(
-                                        width: AppSpacing.sideButtonGap,
-                                      ),
-                                      CircularIconButton(
-                                        icon: LucideIcons.plus,
-                                        backgroundColor: AppColors.accentLime,
-                                        iconColor: AppColors.inkBlack,
-                                        tooltip: 'Nova compra neste cartão',
-                                        onTap: () =>
-                                            TransactionFormSheet.showExpense(
-                                          context,
-                                          initialCardCode: activeCard.code,
-                                          initialPaymentMethod:
-                                              PaymentMethod.creditCard,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sectionGap),
-                            SectionHeader(
-                              title:
-                                  'Compras na fatura (${invoiceView.expenses.length})',
-                            ),
-                            const SizedBox(height: 10),
-                            if (invoiceView.expenses.isEmpty)
-                              Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceNeutral,
-                                  borderRadius: BorderRadius.circular(
-                                    AppSpacing.cardRadius,
-                                  ),
-                                ),
-                                child: Text(
-                                  'Nenhuma despesa alocada para esta fatura.',
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.subtitle,
-                                ),
-                              )
-                            else
-                              ...invoiceView.expenses.map((expense) {
-                                return InkWell(
-                                  onTap: () => TransactionFormSheet.showExpense(
-                                    context,
-                                    existingExpense: expense,
-                                    initialCardCode: activeCard.code,
-                                  ),
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
                                     ),
-                                    child: Row(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          width: AppSpacing.circleSize,
-                                          height: AppSpacing.circleSize,
-                                          decoration: const BoxDecoration(
-                                            color: AppColors.expenseBadgeBg,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: const Icon(
-                                            LucideIcons.creditCard,
-                                            size: 19,
-                                            color: AppColors.expenseBadgeIcon,
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              'Total da fatura',
+                                              style: AppTypography.subtitle,
+                                            ),
+                                            _InvoiceStatusBadge(
+                                              view: invoiceView,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            CurrencyFormatter.formatCents(
+                                              invoiceView.totalCents,
+                                            ),
+                                            style: AppTypography.cardMetric,
                                           ),
                                         ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                expense.type,
-                                                style: AppTypography.itemTitle,
-                                              ),
-                                              Text(
-                                                'Compra em ${DateFormatter.formatShortDate(expense.date)}',
-                                                style: AppTypography.subtitle,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                        const SizedBox(height: 4),
                                         Text(
-                                          CurrencyFormatter.formatCents(
-                                            expense.valueCents,
-                                          ),
-                                          style: AppTypography.itemAmount,
+                                          invoiceView.isPaid &&
+                                                  invoiceView.invoice?.paidAt !=
+                                                      null
+                                              ? 'Paga em ${DateFormatter.formatShortDate(invoiceView.invoice!.paidAt!)}'
+                                              : 'Vencimento em ${DateFormatter.formatShortDate(invoiceView.dueDate)}',
+                                          style: AppTypography.subtitle,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: PillActionButton(
+                                                label: invoiceView.isPaid
+                                                    ? 'Fatura quitada'
+                                                    : 'Pagar fatura',
+                                                icon: LucideIcons.circleCheck,
+                                                onPressed: invoiceView.canBePaid
+                                                    ? () => _confirmPayInvoice(
+                                                          context,
+                                                          invoiceView,
+                                                        )
+                                                    : null,
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                              width: AppSpacing.sideButtonGap,
+                                            ),
+                                            CircularIconButton(
+                                              icon: LucideIcons.plus,
+                                              backgroundColor:
+                                                  AppColors.accentLime,
+                                              iconColor: AppColors.inkBlack,
+                                              tooltip:
+                                                  'Nova compra neste cartão',
+                                              onTap: () => TransactionFormSheet
+                                                  .showExpense(
+                                                context,
+                                                initialCardCode:
+                                                    activeCard.code,
+                                                initialPaymentMethod:
+                                                    PaymentMethod.creditCard,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
                                   ),
-                                );
-                              }),
-                          ],
-                        );
-                      },
+                                  const SizedBox(height: AppSpacing.sectionGap),
+                                  SectionHeader(
+                                    title:
+                                        'Compras na fatura (${invoiceView.expenses.length})',
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (invoiceView.expenses.isEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.all(20),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceNeutral,
+                                        borderRadius: BorderRadius.circular(
+                                          AppSpacing.cardRadius,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Nenhuma despesa alocada para esta fatura.',
+                                        textAlign: TextAlign.center,
+                                        style: AppTypography.subtitle,
+                                      ),
+                                    )
+                                  else
+                                    ...invoiceView.expenses.map((expense) {
+                                      return InkWell(
+                                        onTap: () =>
+                                            TransactionFormSheet.showExpense(
+                                          context,
+                                          existingExpense: expense,
+                                          initialCardCode: activeCard.code,
+                                        ),
+                                        borderRadius: BorderRadius.circular(18),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: AppSpacing.circleSize,
+                                                height: AppSpacing.circleSize,
+                                                decoration: const BoxDecoration(
+                                                  color:
+                                                      AppColors.expenseBadgeBg,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                alignment: Alignment.center,
+                                                child: const Icon(
+                                                  LucideIcons.creditCard,
+                                                  size: 19,
+                                                  color: AppColors
+                                                      .expenseBadgeIcon,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      expense.type,
+                                                      style: AppTypography
+                                                          .itemTitle,
+                                                    ),
+                                                    Text(
+                                                      'Compra em ${DateFormatter.formatShortDate(expense.date)}',
+                                                      style: AppTypography
+                                                          .subtitle,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Text(
+                                                CurrencyFormatter.formatCents(
+                                                  expense.valueCents,
+                                                ),
+                                                style: AppTypography.itemAmount,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 );
@@ -518,6 +547,138 @@ class CardsScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CreditCardSliderTile extends StatelessWidget {
+  const _CreditCardSliderTile({
+    required this.summary,
+    required this.onEditTap,
+  });
+
+  final CreditCardLimitSummary summary;
+  final VoidCallback onEditTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = summary.card;
+    final bgColor = Color(card.colorHex);
+    final isDark = bgColor.computeLuminance() < 0.45;
+    final fgColor = isDark ? Colors.white : AppColors.inkBlack;
+    final softBg = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : AppColors.inkBlack.withValues(alpha: 0.08);
+    final trackColor = isDark
+        ? Colors.white.withValues(alpha: 0.24)
+        : AppColors.progressTrack;
+    final fillColor = isDark ? AppColors.accentLime : AppColors.progressFill;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${card.name} • ${card.institution}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.sectionTitle.copyWith(
+                        color: fgColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Fecha dia ${card.closingDay} • Vence dia ${card.dueDay}',
+                      style: AppTypography.subtitle.copyWith(
+                        color: fgColor.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              CircularIconButton(
+                icon: LucideIcons.pencil,
+                backgroundColor: softBg,
+                iconColor: fgColor,
+                tooltip: 'Editar cartão',
+                onTap: onEditTap,
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Limite disponível',
+                style: AppTypography.subtitle.copyWith(
+                  color: fgColor.withValues(alpha: 0.78),
+                ),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  CurrencyFormatter.formatCents(summary.availableCents),
+                  style: AppTypography.cardMetric.copyWith(color: fgColor),
+                ),
+              ),
+            ],
+          ),
+          Column(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: summary.usedProgress,
+                  minHeight: 8,
+                  backgroundColor: trackColor,
+                  valueColor: AlwaysStoppedAnimation<Color>(fillColor),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${CurrencyFormatter.formatCents(summary.committedCents)} de ${CurrencyFormatter.formatCents(summary.limitCents)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.subtitleTabular.copyWith(
+                        color: fgColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${summary.usedPercentage}% usado',
+                    style: AppTypography.subtitleTabular.copyWith(
+                      color: fgColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

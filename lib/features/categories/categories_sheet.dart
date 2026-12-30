@@ -49,102 +49,68 @@ class CategoriesManagerSheet extends ConsumerWidget {
     if (!context.mounted) return null;
 
     final nameController = TextEditingController();
-    var selectedColorHex = freeColors.first;
+    final autoColorHex = freeColors.first;
 
-    final result = await showDialog<({String name, int colorHex})>(
+    final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text('Nova categoria', style: AppTypography.sectionTitle),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: AppTypography.itemTitle,
-                      decoration: const InputDecoration(
-                        hintText: 'Ex.: Pets, Assinaturas, Viagem',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Cor exclusiva da categoria',
-                      style: AppTypography.subtitle,
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: freeColors.map((hex) {
-                        final isSelected = selectedColorHex == hex;
-                        return GestureDetector(
-                          onTap: () =>
-                              setDialogState(() => selectedColorHex = hex),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: Color(hex),
-                              shape: BoxShape.circle,
-                              border: isSelected
-                                  ? Border.all(
-                                      color: AppColors.inkBlack,
-                                      width: 3,
-                                    )
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: isSelected
-                                ? const Icon(
-                                    LucideIcons.check,
-                                    size: 16,
-                                    color: Colors.white,
-                                  )
-                                : null,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
+        return AlertDialog(
+          title: Text('Nova categoria', style: AppTypography.sectionTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                style: AppTypography.itemTitle,
+                decoration: const InputDecoration(
+                  hintText: 'Ex.: Pets, Assinaturas, Viagem',
                 ),
+                onSubmitted: (value) {
+                  if (value.trim().isNotEmpty) {
+                    Navigator.of(dialogContext).pop(value.trim());
+                  }
+                },
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text('Cancelar', style: AppTypography.sectionLink),
-                ),
-                PillActionButton(
-                  label: 'Salvar',
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    if (name.isNotEmpty) {
-                      Navigator.of(dialogContext).pop(
-                        (name: name, colorHex: selectedColorHex),
-                      );
-                    }
-                  },
-                ),
-              ],
-            );
-          },
+              const SizedBox(height: 10),
+              Text(
+                'A cor será gerada automaticamente pelo aplicativo.',
+                style: AppTypography.subtitle.copyWith(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('Cancelar', style: AppTypography.sectionLink),
+            ),
+            PillActionButton(
+              label: 'Salvar',
+              onPressed: () {
+                final name = nameController.text.trim();
+                if (name.isNotEmpty) {
+                  Navigator.of(dialogContext).pop(name);
+                }
+              },
+            ),
+          ],
         );
       },
     );
-    nameController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      nameController.dispose,
+    );
 
-    if (result == null) return null;
+    if (result == null || result.isEmpty) return null;
 
     try {
       return await db.categoriesDao.createCategory(
         userCode: userCode,
-        name: result.name,
-        colorHex: result.colorHex,
+        name: result,
+        colorHex: autoColorHex,
       );
     } catch (error) {
       if (context.mounted) {
@@ -211,7 +177,10 @@ class CategoriesManagerSheet extends ConsumerWidget {
         );
       },
     );
-    nameController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      nameController.dispose,
+    );
 
     if (name == null || name.isEmpty) return null;
 

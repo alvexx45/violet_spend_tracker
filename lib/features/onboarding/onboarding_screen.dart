@@ -81,7 +81,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         );
       },
     );
-    controller.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      controller.dispose,
+    );
 
     if (added != null && added.isNotEmpty) {
       setState(() {

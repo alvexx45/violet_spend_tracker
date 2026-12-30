@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/categories_dao.dart';
+import '../../core/database/daos/institutions_dao.dart';
 import '../../core/database/providers/database_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -327,42 +328,64 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: institutions.map((inst) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 8,
+                          return GestureDetector(
+                            onTap: () => _pickInstitutionColor(
+                              sheetContext,
+                              modalRef,
+                              inst,
+                              institutions,
                             ),
-                            decoration: const ShapeDecoration(
-                              color: AppColors.surfaceNeutral,
-                              shape: StadiumBorder(),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  inst.name,
-                                  style: AppTypography.button(
-                                    color: AppColors.inkBlack,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 8,
+                              ),
+                              decoration: const ShapeDecoration(
+                                color: AppColors.surfaceNeutral,
+                                shape: StadiumBorder(),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 11,
+                                    height: 11,
+                                    decoration: BoxDecoration(
+                                      color: Color(inst.colorHex),
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 6),
-                                GestureDetector(
-                                  onTap: () async {
-                                    final db =
-                                        modalRef.read(appDatabaseProvider);
-                                    await db.institutionsDao
-                                        .deleteInstitution(inst.code);
-                                  },
-                                  child: const Icon(
-                                    LucideIcons.x,
-                                    size: 14,
-                                    color: AppColors.textSecondary,
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    inst.name,
+                                    style: AppTypography.button(
+                                      color: AppColors.inkBlack,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () async {
+                                      final db =
+                                          modalRef.read(appDatabaseProvider);
+                                      await db.institutionsDao
+                                          .deleteInstitution(inst.code);
+                                    },
+                                    child: const Icon(
+                                      LucideIcons.x,
+                                      size: 14,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         }).toList(),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Toque em uma instituição para alterar a cor exclusiva dela.',
+                        style: AppTypography.subtitle.copyWith(fontSize: 12),
                       ),
                   ],
                 ),
@@ -372,6 +395,77 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _pickInstitutionColor(
+    BuildContext context,
+    WidgetRef modalRef,
+    FinancialInstitution inst,
+    List<FinancialInstitution> allInstitutions,
+  ) async {
+    final usedColors = allInstitutions
+        .where((i) => i.code != inst.code)
+        .map((i) => i.colorHex)
+        .toSet();
+    final availableColors = InstitutionsDao.institutionPaletteHex
+        .where((hex) => !usedColors.contains(hex) || hex == inst.colorHex)
+        .toList();
+
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            'Cor de ${inst.name}',
+            style: AppTypography.sectionTitle,
+          ),
+          content: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: availableColors.map((hex) {
+              final selected = hex == inst.colorHex;
+              return GestureDetector(
+                onTap: () => Navigator.of(dialogContext).pop(hex),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Color(hex),
+                    shape: BoxShape.circle,
+                    border: selected
+                        ? Border.all(color: AppColors.inkBlack, width: 3)
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: selected
+                      ? const Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: Colors.white,
+                        )
+                      : null,
+                ),
+              );
+            }).toList(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('Cancelar', style: AppTypography.sectionLink),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (picked != null && picked != inst.colorHex) {
+      final db = modalRef.read(appDatabaseProvider);
+      await db.institutionsDao.updateInstitutionColor(
+        code: inst.code,
+        userCode: inst.userCode,
+        colorHex: picked,
+      );
+    }
   }
 
   @override
