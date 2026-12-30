@@ -66,6 +66,25 @@ Stream<List<MonthlyCashFlowPoint>> monthlyCashFlow(Ref ref) async* {
 }
 
 @riverpod
+Stream<List<InstitutionBalanceSummary>> institutionBalances(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.transactionsDao.watchInstitutionBalances(userCode);
+}
+
+@riverpod
+Stream<List<ExpenseCategorySlice>> currentMonthIncomeBreakdown(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  final now = DateTime.now();
+  yield* db.transactionsDao.watchIncomeBreakdownByCategory(
+    userCode,
+    month: now.month,
+    year: now.year,
+  );
+}
+
+@riverpod
 Stream<List<ExpenseCategorySlice>> currentMonthExpenseBreakdown(Ref ref) async* {
   final db = ref.watch(appDatabaseProvider);
   final userCode = await ref.watch(activeUserCodeProvider.future);
@@ -155,6 +174,20 @@ Stream<List<InvestmentAllocationSlice>> investmentAllocation(Ref ref) async* {
   final db = ref.watch(appDatabaseProvider);
   final userCode = await ref.watch(activeUserCodeProvider.future);
   yield* db.investmentsDao.watchAllocationByType(userCode);
+}
+
+@riverpod
+Stream<List<InvestmentCategory>> investmentCategories(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.investmentsDao.watchCategories(userCode);
+}
+
+@riverpod
+Stream<List<InvestmentGoal>> investmentGoals(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.investmentsDao.watchGoals(userCode);
 }
 
 @riverpod

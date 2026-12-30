@@ -197,9 +197,10 @@ void main() {
         // Aporte em investimento: reduz saldo disponível em conta
         await db.investmentsDao.addInvestment(
           userCode: userCode,
-          type: 'Tesouro Selic',
+          type: 'Tesouro Direto',
           valueCents: 150000, // R$ 1.500,00
-          institution: 'Tesouro Direto',
+          institution: 'XP Investimentos',
+          sourceInstitution: 'Nubank',
           date: DateTime(2026, 5, 6),
         );
 
@@ -460,32 +461,190 @@ void main() {
       final totalCats = await db.categoriesDao.getCategoryCount(userCode);
       expect(usedColors.length, equals(totalCats));
 
+      await db.investmentsDao.seedDefaultCategoriesIfEmpty(userCode);
       final invCode = await db.investmentsDao.addInvestment(
         userCode: userCode,
         type: 'Tesouro Direto',
         valueCents: 100000,
         institution: 'XP Investimentos',
+        sourceInstitution: 'Itaú',
         date: DateTime(2026, 6, 1),
-        colorHex: 0xFF1565C0,
       );
 
       await db.investmentsDao.updateInvestment(
         code: invCode,
+        userCode: userCode,
         type: 'FIIs',
         valueCents: 250000,
         institution: 'BTG Pactual',
+        sourceInstitution: 'Nubank',
         date: DateTime(2026, 6, 2),
-        colorHex: 0xFF283593,
       );
 
       final updated = await db.investmentsDao.getInvestmentByCode(invCode);
       expect(updated, isNotNull);
       expect(updated!.type, equals('FIIs'));
       expect(updated.valueCents, equals(250000));
+      expect(updated.sourceInstitution, equals('Nubank'));
       expect(updated.colorHex, equals(0xFF283593));
 
       await db.investmentsDao.deleteInvestment(invCode);
       expect(await db.investmentsDao.getInvestmentByCode(invCode), isNull);
+    });
+  });
+
+  group('Separação por instituição, cores únicas e metas de investimento', () {
+    test('calcula saldo por instituição descontando aporte da fonte de origem',
+        () async {
+      await db.institutionsDao.addInstitution(userCode: userCode, name: 'Nubank');
+      await db.institutionsDao.addInstitution(userCode: userCode, name: 'Itaú');
+      await db.institutionsDao
+          .addInstitution(userCode: userCode, name: 'XP Investimentos');
+
+      final insts = await db.institutionsDao.getInstitutions(userCode);
+      expect(insts.map((e) => e.colorHex).toSet().length, equals(insts.length));
+
+      await db.transactionsDao.addIncome(
+        userCode: userCode,
+        valueCents: 500000,
+        institution: 'Itaú',
+        date: DateTime(2026, 6, 1),
+        source: 'Salário',
+        type: 'Salário',
+      );
+      await db.transactionsDao.addIncome(
+        userCode: userCode,
+        valueCents: 100000,
+        institution: 'Nubank',
+        date: DateTime(2026, 6, 2),
+        source: 'Freelance',
+        type: 'Extra',
+      );
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Mercado',
+        valueCents: 30000,
+        date: DateTime(2026, 6, 3),
+        paymentMethod: PaymentMethod.pix,
+        institution: 'Nubank',
+      );
+      // Dinheiro sai do Itaú para investir na XP
+      await db.investmentsDao.addInvestment(
+        userCode: userCode,
+        type: 'Tesouro Direto',
+        valueCents: 200000,
+        institution: 'XP Investimentos',
+        sourceInstitution: 'Itaú',
+        date: DateTime(2026, 6, 4),
+      );
+
+      final balances =
+          await db.transactionsDao.watchInstitutionBalances(userCode).first;
+      final byName = {for (final b in balances) b.name: b.balanceCents};
+
+      expect(byName['Itaú'], equals(300000));
+      expect(byName['Nubank'], equals(70000));
+      expect(byName['XP Investimentos'], equals(0));
+    });
+
+    test('cria, atualiza e exclui metas de investimento', () async {
+      final goalCode = await db.investmentsDao.createGoal(
+        userCode: userCode,
+        name: 'Reserva',
+        targetCents: 1000000,
+        iconKey: 'emergency',
+      );
+      final goals = await db.investmentsDao.watchGoals(userCode).first;
+      expect(goals.length, equals(1));
+      expect(goals.first.iconKey, equals('emergency'));
+
+      await db.investmentsDao.updateGoal(
+        code: goalCode,
+        name: 'Reserva 12 meses',
+        targetCents: 2000000,
+        iconKey: 'house',
+      );
+      final updatedGoals = await db.investmentsDao.watchGoals(userCode).first;
+      expect(updatedGoals.first.name, equals('Reserva 12 meses'));
+      expect(updatedGoals.first.targetCents, equals(2000000));
+
+      await db.investmentsDao.deleteGoal(goalCode);
+      expect(await db.investmentsDao.watchGoals(userCode).first, isEmpty);
+    });
+
+    test('pagamento de fatura desconta da instituição do cartão e aponta próxima fatura aberta',
+        () async {
+      await db.institutionsDao.addInstitution(userCode: userCode, name: 'Itaú');
+      await db.transactionsDao.addIncome(
+        userCode: userCode,
+        valueCents: 400000,
+        institution: 'Itaú',
+        date: DateTime(2026, 3, 1),
+        source: 'Salário',
+        type: 'Salário',
+      );
+
+      final card1 = await db.cardsDao.createCreditCard(
+        userCode: userCode,
+        name: 'Itaú Black',
+        institution: 'Itaú',
+        limitCents: 500000,
+        closingDay: 10,
+        dueDay: 17,
+      );
+      final card2 = await db.cardsDao.createCreditCard(
+        userCode: userCode,
+        name: 'Nubank Violeta',
+        institution: 'Nubank',
+        limitCents: 300000,
+        closingDay: 5,
+        dueDay: 12,
+      );
+
+      final cards = await db.cardsDao.watchCards(userCode).first;
+      expect(cards.map((c) => c.colorHex).toSet().length, equals(cards.length));
+      expect(card1, isNot(equals(card2)));
+
+      // Fatura 03/2026 (R$ 1.000) e 04/2026 (R$ 500)
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Compra Março',
+        valueCents: 100000,
+        date: DateTime(2026, 3, 5),
+        paymentMethod: PaymentMethod.creditCard,
+        creditCardCode: card1,
+      );
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Compra Abril',
+        valueCents: 50000,
+        date: DateTime(2026, 3, 12),
+        paymentMethod: PaymentMethod.creditCard,
+        creditCardCode: card1,
+      );
+
+      var nextPeriod = await db.cardsDao.getNextUnpaidInvoicePeriod(card1);
+      expect(nextPeriod.month, equals(3));
+      expect(nextPeriod.year, equals(2026));
+
+      final marchInv = await db.cardsDao.getInvoiceByPeriod(
+        creditCardCode: card1,
+        referenceMonth: 3,
+        referenceYear: 2026,
+      );
+      await db.cardsDao.payInvoice(marchInv!.code);
+
+      // Saldo do Itaú deve cair de 400000 para 300000
+      final balances =
+          await db.transactionsDao.watchInstitutionBalances(userCode).first;
+      final itauBalance =
+          balances.firstWhere((b) => b.name == 'Itaú').balanceCents;
+      expect(itauBalance, equals(300000));
+
+      // Próxima fatura não paga agora deve ser 04/2026
+      nextPeriod = await db.cardsDao.getNextUnpaidInvoicePeriod(card1);
+      expect(nextPeriod.month, equals(4));
+      expect(nextPeriod.year, equals(2026));
     });
   });
 }

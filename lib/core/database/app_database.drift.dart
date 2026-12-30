@@ -988,8 +988,20 @@ class $FinancialInstitutionsTable extends FinancialInstitutions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _colorHexMeta = const VerificationMeta(
+    'colorHex',
+  );
   @override
-  List<GeneratedColumn> get $columns => [code, userCode, name];
+  late final GeneratedColumn<int> colorHex = GeneratedColumn<int>(
+    'color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0xFF546E7A),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [code, userCode, name, colorHex];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1024,6 +1036,12 @@ class $FinancialInstitutionsTable extends FinancialInstitutions
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('color_hex')) {
+      context.handle(
+        _colorHexMeta,
+        colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta),
+      );
+    }
     return context;
   }
 
@@ -1049,6 +1067,10 @@ class $FinancialInstitutionsTable extends FinancialInstitutions
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      colorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_hex'],
+      )!,
     );
   }
 
@@ -1063,10 +1085,14 @@ class FinancialInstitution extends DataClass
   final int code;
   final int userCode;
   final String name;
+
+  /// Cor única ARGB atribuída à instituição financeira.
+  final int colorHex;
   const FinancialInstitution({
     required this.code,
     required this.userCode,
     required this.name,
+    required this.colorHex,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1074,6 +1100,7 @@ class FinancialInstitution extends DataClass
     map['code'] = Variable<int>(code);
     map['user_code'] = Variable<int>(userCode);
     map['name'] = Variable<String>(name);
+    map['color_hex'] = Variable<int>(colorHex);
     return map;
   }
 
@@ -1082,6 +1109,7 @@ class FinancialInstitution extends DataClass
       code: Value(code),
       userCode: Value(userCode),
       name: Value(name),
+      colorHex: Value(colorHex),
     );
   }
 
@@ -1094,6 +1122,7 @@ class FinancialInstitution extends DataClass
       code: serializer.fromJson<int>(json['code']),
       userCode: serializer.fromJson<int>(json['userCode']),
       name: serializer.fromJson<String>(json['name']),
+      colorHex: serializer.fromJson<int>(json['colorHex']),
     );
   }
   @override
@@ -1103,20 +1132,27 @@ class FinancialInstitution extends DataClass
       'code': serializer.toJson<int>(code),
       'userCode': serializer.toJson<int>(userCode),
       'name': serializer.toJson<String>(name),
+      'colorHex': serializer.toJson<int>(colorHex),
     };
   }
 
-  FinancialInstitution copyWith({int? code, int? userCode, String? name}) =>
-      FinancialInstitution(
-        code: code ?? this.code,
-        userCode: userCode ?? this.userCode,
-        name: name ?? this.name,
-      );
+  FinancialInstitution copyWith({
+    int? code,
+    int? userCode,
+    String? name,
+    int? colorHex,
+  }) => FinancialInstitution(
+    code: code ?? this.code,
+    userCode: userCode ?? this.userCode,
+    name: name ?? this.name,
+    colorHex: colorHex ?? this.colorHex,
+  );
   FinancialInstitution copyWithCompanion(FinancialInstitutionsCompanion data) {
     return FinancialInstitution(
       code: data.code.present ? data.code.value : this.code,
       userCode: data.userCode.present ? data.userCode.value : this.userCode,
       name: data.name.present ? data.name.value : this.name,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
     );
   }
 
@@ -1125,20 +1161,22 @@ class FinancialInstitution extends DataClass
     return (StringBuffer('FinancialInstitution(')
           ..write('code: $code, ')
           ..write('userCode: $userCode, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(code, userCode, name);
+  int get hashCode => Object.hash(code, userCode, name, colorHex);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is FinancialInstitution &&
           other.code == this.code &&
           other.userCode == this.userCode &&
-          other.name == this.name);
+          other.name == this.name &&
+          other.colorHex == this.colorHex);
 }
 
 class FinancialInstitutionsCompanion
@@ -1146,26 +1184,31 @@ class FinancialInstitutionsCompanion
   final Value<int> code;
   final Value<int> userCode;
   final Value<String> name;
+  final Value<int> colorHex;
   const FinancialInstitutionsCompanion({
     this.code = const Value.absent(),
     this.userCode = const Value.absent(),
     this.name = const Value.absent(),
+    this.colorHex = const Value.absent(),
   });
   FinancialInstitutionsCompanion.insert({
     this.code = const Value.absent(),
     required int userCode,
     required String name,
+    this.colorHex = const Value.absent(),
   }) : userCode = Value(userCode),
        name = Value(name);
   static Insertable<FinancialInstitution> custom({
     Expression<int>? code,
     Expression<int>? userCode,
     Expression<String>? name,
+    Expression<int>? colorHex,
   }) {
     return RawValuesInsertable({
       if (code != null) 'code': code,
       if (userCode != null) 'user_code': userCode,
       if (name != null) 'name': name,
+      if (colorHex != null) 'color_hex': colorHex,
     });
   }
 
@@ -1173,11 +1216,13 @@ class FinancialInstitutionsCompanion
     Value<int>? code,
     Value<int>? userCode,
     Value<String>? name,
+    Value<int>? colorHex,
   }) {
     return FinancialInstitutionsCompanion(
       code: code ?? this.code,
       userCode: userCode ?? this.userCode,
       name: name ?? this.name,
+      colorHex: colorHex ?? this.colorHex,
     );
   }
 
@@ -1193,6 +1238,9 @@ class FinancialInstitutionsCompanion
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<int>(colorHex.value);
+    }
     return map;
   }
 
@@ -1201,7 +1249,787 @@ class FinancialInstitutionsCompanion
     return (StringBuffer('FinancialInstitutionsCompanion(')
           ..write('code: $code, ')
           ..write('userCode: $userCode, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InvestmentCategoriesTable extends InvestmentCategories
+    with TableInfo<$InvestmentCategoriesTable, InvestmentCategory> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InvestmentCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<int> code = GeneratedColumn<int>(
+    'code',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _userCodeMeta = const VerificationMeta(
+    'userCode',
+  );
+  @override
+  late final GeneratedColumn<int> userCode = GeneratedColumn<int>(
+    'user_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES users (code) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorHexMeta = const VerificationMeta(
+    'colorHex',
+  );
+  @override
+  late final GeneratedColumn<int> colorHex = GeneratedColumn<int>(
+    'color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    code,
+    userCode,
+    name,
+    colorHex,
+    isDefault,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'investment_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InvestmentCategory> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('user_code')) {
+      context.handle(
+        _userCodeMeta,
+        userCode.isAcceptableOrUnknown(data['user_code']!, _userCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userCodeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('color_hex')) {
+      context.handle(
+        _colorHexMeta,
+        colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorHexMeta);
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {code};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {userCode, name},
+  ];
+  @override
+  InvestmentCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InvestmentCategory(
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}code'],
+      )!,
+      userCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_code'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      colorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_hex'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+    );
+  }
+
+  @override
+  $InvestmentCategoriesTable createAlias(String alias) {
+    return $InvestmentCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class InvestmentCategory extends DataClass
+    implements Insertable<InvestmentCategory> {
+  final int code;
+  final int userCode;
+  final String name;
+
+  /// Cor exclusiva ARGB atribuída à categoria de investimento.
+  final int colorHex;
+  final bool isDefault;
+  const InvestmentCategory({
+    required this.code,
+    required this.userCode,
+    required this.name,
+    required this.colorHex,
+    required this.isDefault,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['code'] = Variable<int>(code);
+    map['user_code'] = Variable<int>(userCode);
+    map['name'] = Variable<String>(name);
+    map['color_hex'] = Variable<int>(colorHex);
+    map['is_default'] = Variable<bool>(isDefault);
+    return map;
+  }
+
+  InvestmentCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return InvestmentCategoriesCompanion(
+      code: Value(code),
+      userCode: Value(userCode),
+      name: Value(name),
+      colorHex: Value(colorHex),
+      isDefault: Value(isDefault),
+    );
+  }
+
+  factory InvestmentCategory.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InvestmentCategory(
+      code: serializer.fromJson<int>(json['code']),
+      userCode: serializer.fromJson<int>(json['userCode']),
+      name: serializer.fromJson<String>(json['name']),
+      colorHex: serializer.fromJson<int>(json['colorHex']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'code': serializer.toJson<int>(code),
+      'userCode': serializer.toJson<int>(userCode),
+      'name': serializer.toJson<String>(name),
+      'colorHex': serializer.toJson<int>(colorHex),
+      'isDefault': serializer.toJson<bool>(isDefault),
+    };
+  }
+
+  InvestmentCategory copyWith({
+    int? code,
+    int? userCode,
+    String? name,
+    int? colorHex,
+    bool? isDefault,
+  }) => InvestmentCategory(
+    code: code ?? this.code,
+    userCode: userCode ?? this.userCode,
+    name: name ?? this.name,
+    colorHex: colorHex ?? this.colorHex,
+    isDefault: isDefault ?? this.isDefault,
+  );
+  InvestmentCategory copyWithCompanion(InvestmentCategoriesCompanion data) {
+    return InvestmentCategory(
+      code: data.code.present ? data.code.value : this.code,
+      userCode: data.userCode.present ? data.userCode.value : this.userCode,
+      name: data.name.present ? data.name.value : this.name,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentCategory(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('isDefault: $isDefault')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(code, userCode, name, colorHex, isDefault);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InvestmentCategory &&
+          other.code == this.code &&
+          other.userCode == this.userCode &&
+          other.name == this.name &&
+          other.colorHex == this.colorHex &&
+          other.isDefault == this.isDefault);
+}
+
+class InvestmentCategoriesCompanion
+    extends UpdateCompanion<InvestmentCategory> {
+  final Value<int> code;
+  final Value<int> userCode;
+  final Value<String> name;
+  final Value<int> colorHex;
+  final Value<bool> isDefault;
+  const InvestmentCategoriesCompanion({
+    this.code = const Value.absent(),
+    this.userCode = const Value.absent(),
+    this.name = const Value.absent(),
+    this.colorHex = const Value.absent(),
+    this.isDefault = const Value.absent(),
+  });
+  InvestmentCategoriesCompanion.insert({
+    this.code = const Value.absent(),
+    required int userCode,
+    required String name,
+    required int colorHex,
+    this.isDefault = const Value.absent(),
+  }) : userCode = Value(userCode),
+       name = Value(name),
+       colorHex = Value(colorHex);
+  static Insertable<InvestmentCategory> custom({
+    Expression<int>? code,
+    Expression<int>? userCode,
+    Expression<String>? name,
+    Expression<int>? colorHex,
+    Expression<bool>? isDefault,
+  }) {
+    return RawValuesInsertable({
+      if (code != null) 'code': code,
+      if (userCode != null) 'user_code': userCode,
+      if (name != null) 'name': name,
+      if (colorHex != null) 'color_hex': colorHex,
+      if (isDefault != null) 'is_default': isDefault,
+    });
+  }
+
+  InvestmentCategoriesCompanion copyWith({
+    Value<int>? code,
+    Value<int>? userCode,
+    Value<String>? name,
+    Value<int>? colorHex,
+    Value<bool>? isDefault,
+  }) {
+    return InvestmentCategoriesCompanion(
+      code: code ?? this.code,
+      userCode: userCode ?? this.userCode,
+      name: name ?? this.name,
+      colorHex: colorHex ?? this.colorHex,
+      isDefault: isDefault ?? this.isDefault,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (code.present) {
+      map['code'] = Variable<int>(code.value);
+    }
+    if (userCode.present) {
+      map['user_code'] = Variable<int>(userCode.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<int>(colorHex.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentCategoriesCompanion(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('isDefault: $isDefault')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InvestmentGoalsTable extends InvestmentGoals
+    with TableInfo<$InvestmentGoalsTable, InvestmentGoal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InvestmentGoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<int> code = GeneratedColumn<int>(
+    'code',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _userCodeMeta = const VerificationMeta(
+    'userCode',
+  );
+  @override
+  late final GeneratedColumn<int> userCode = GeneratedColumn<int>(
+    'user_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES users (code) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetCentsMeta = const VerificationMeta(
+    'targetCents',
+  );
+  @override
+  late final GeneratedColumn<int> targetCents = GeneratedColumn<int>(
+    'target_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deadlineMeta = const VerificationMeta(
+    'deadline',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deadline = GeneratedColumn<DateTime>(
+    'deadline',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    code,
+    userCode,
+    name,
+    targetCents,
+    iconKey,
+    deadline,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'investment_goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InvestmentGoal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('user_code')) {
+      context.handle(
+        _userCodeMeta,
+        userCode.isAcceptableOrUnknown(data['user_code']!, _userCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userCodeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('target_cents')) {
+      context.handle(
+        _targetCentsMeta,
+        targetCents.isAcceptableOrUnknown(
+          data['target_cents']!,
+          _targetCentsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetCentsMeta);
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_iconKeyMeta);
+    }
+    if (data.containsKey('deadline')) {
+      context.handle(
+        _deadlineMeta,
+        deadline.isAcceptableOrUnknown(data['deadline']!, _deadlineMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {code};
+  @override
+  InvestmentGoal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InvestmentGoal(
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}code'],
+      )!,
+      userCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_code'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      targetCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_cents'],
+      )!,
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      )!,
+      deadline: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deadline'],
+      ),
+    );
+  }
+
+  @override
+  $InvestmentGoalsTable createAlias(String alias) {
+    return $InvestmentGoalsTable(attachedDatabase, alias);
+  }
+}
+
+class InvestmentGoal extends DataClass implements Insertable<InvestmentGoal> {
+  final int code;
+  final int userCode;
+  final String name;
+
+  /// Meta monetária armazenada estritamente em centavos.
+  final int targetCents;
+
+  /// Chave do ícone personalizado da meta (ex.: house, car, travel, emergency).
+  final String iconKey;
+  final DateTime? deadline;
+  const InvestmentGoal({
+    required this.code,
+    required this.userCode,
+    required this.name,
+    required this.targetCents,
+    required this.iconKey,
+    this.deadline,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['code'] = Variable<int>(code);
+    map['user_code'] = Variable<int>(userCode);
+    map['name'] = Variable<String>(name);
+    map['target_cents'] = Variable<int>(targetCents);
+    map['icon_key'] = Variable<String>(iconKey);
+    if (!nullToAbsent || deadline != null) {
+      map['deadline'] = Variable<DateTime>(deadline);
+    }
+    return map;
+  }
+
+  InvestmentGoalsCompanion toCompanion(bool nullToAbsent) {
+    return InvestmentGoalsCompanion(
+      code: Value(code),
+      userCode: Value(userCode),
+      name: Value(name),
+      targetCents: Value(targetCents),
+      iconKey: Value(iconKey),
+      deadline: deadline == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deadline),
+    );
+  }
+
+  factory InvestmentGoal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InvestmentGoal(
+      code: serializer.fromJson<int>(json['code']),
+      userCode: serializer.fromJson<int>(json['userCode']),
+      name: serializer.fromJson<String>(json['name']),
+      targetCents: serializer.fromJson<int>(json['targetCents']),
+      iconKey: serializer.fromJson<String>(json['iconKey']),
+      deadline: serializer.fromJson<DateTime?>(json['deadline']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'code': serializer.toJson<int>(code),
+      'userCode': serializer.toJson<int>(userCode),
+      'name': serializer.toJson<String>(name),
+      'targetCents': serializer.toJson<int>(targetCents),
+      'iconKey': serializer.toJson<String>(iconKey),
+      'deadline': serializer.toJson<DateTime?>(deadline),
+    };
+  }
+
+  InvestmentGoal copyWith({
+    int? code,
+    int? userCode,
+    String? name,
+    int? targetCents,
+    String? iconKey,
+    Value<DateTime?> deadline = const Value.absent(),
+  }) => InvestmentGoal(
+    code: code ?? this.code,
+    userCode: userCode ?? this.userCode,
+    name: name ?? this.name,
+    targetCents: targetCents ?? this.targetCents,
+    iconKey: iconKey ?? this.iconKey,
+    deadline: deadline.present ? deadline.value : this.deadline,
+  );
+  InvestmentGoal copyWithCompanion(InvestmentGoalsCompanion data) {
+    return InvestmentGoal(
+      code: data.code.present ? data.code.value : this.code,
+      userCode: data.userCode.present ? data.userCode.value : this.userCode,
+      name: data.name.present ? data.name.value : this.name,
+      targetCents: data.targetCents.present
+          ? data.targetCents.value
+          : this.targetCents,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
+      deadline: data.deadline.present ? data.deadline.value : this.deadline,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentGoal(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('name: $name, ')
+          ..write('targetCents: $targetCents, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('deadline: $deadline')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(code, userCode, name, targetCents, iconKey, deadline);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InvestmentGoal &&
+          other.code == this.code &&
+          other.userCode == this.userCode &&
+          other.name == this.name &&
+          other.targetCents == this.targetCents &&
+          other.iconKey == this.iconKey &&
+          other.deadline == this.deadline);
+}
+
+class InvestmentGoalsCompanion extends UpdateCompanion<InvestmentGoal> {
+  final Value<int> code;
+  final Value<int> userCode;
+  final Value<String> name;
+  final Value<int> targetCents;
+  final Value<String> iconKey;
+  final Value<DateTime?> deadline;
+  const InvestmentGoalsCompanion({
+    this.code = const Value.absent(),
+    this.userCode = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetCents = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.deadline = const Value.absent(),
+  });
+  InvestmentGoalsCompanion.insert({
+    this.code = const Value.absent(),
+    required int userCode,
+    required String name,
+    required int targetCents,
+    required String iconKey,
+    this.deadline = const Value.absent(),
+  }) : userCode = Value(userCode),
+       name = Value(name),
+       targetCents = Value(targetCents),
+       iconKey = Value(iconKey);
+  static Insertable<InvestmentGoal> custom({
+    Expression<int>? code,
+    Expression<int>? userCode,
+    Expression<String>? name,
+    Expression<int>? targetCents,
+    Expression<String>? iconKey,
+    Expression<DateTime>? deadline,
+  }) {
+    return RawValuesInsertable({
+      if (code != null) 'code': code,
+      if (userCode != null) 'user_code': userCode,
+      if (name != null) 'name': name,
+      if (targetCents != null) 'target_cents': targetCents,
+      if (iconKey != null) 'icon_key': iconKey,
+      if (deadline != null) 'deadline': deadline,
+    });
+  }
+
+  InvestmentGoalsCompanion copyWith({
+    Value<int>? code,
+    Value<int>? userCode,
+    Value<String>? name,
+    Value<int>? targetCents,
+    Value<String>? iconKey,
+    Value<DateTime?>? deadline,
+  }) {
+    return InvestmentGoalsCompanion(
+      code: code ?? this.code,
+      userCode: userCode ?? this.userCode,
+      name: name ?? this.name,
+      targetCents: targetCents ?? this.targetCents,
+      iconKey: iconKey ?? this.iconKey,
+      deadline: deadline ?? this.deadline,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (code.present) {
+      map['code'] = Variable<int>(code.value);
+    }
+    if (userCode.present) {
+      map['user_code'] = Variable<int>(userCode.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (targetCents.present) {
+      map['target_cents'] = Variable<int>(targetCents.value);
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
+    }
+    if (deadline.present) {
+      map['deadline'] = Variable<DateTime>(deadline.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentGoalsCompanion(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('name: $name, ')
+          ..write('targetCents: $targetCents, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('deadline: $deadline')
           ..write(')'))
         .toString();
   }
@@ -1781,6 +2609,19 @@ class $InvestmentsTable extends Investments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sourceInstitutionMeta = const VerificationMeta(
+    'sourceInstitution',
+  );
+  @override
+  late final GeneratedColumn<String> sourceInstitution =
+      GeneratedColumn<String>(
+        'source_institution',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -1809,6 +2650,7 @@ class $InvestmentsTable extends Investments
     type,
     valueCents,
     institution,
+    sourceInstitution,
     date,
     colorHex,
   ];
@@ -1865,6 +2707,15 @@ class $InvestmentsTable extends Investments
     } else if (isInserting) {
       context.missing(_institutionMeta);
     }
+    if (data.containsKey('source_institution')) {
+      context.handle(
+        _sourceInstitutionMeta,
+        sourceInstitution.isAcceptableOrUnknown(
+          data['source_institution']!,
+          _sourceInstitutionMeta,
+        ),
+      );
+    }
     if (data.containsKey('date')) {
       context.handle(
         _dateMeta,
@@ -1908,6 +2759,10 @@ class $InvestmentsTable extends Investments
         DriftSqlType.string,
         data['${effectivePrefix}institution'],
       )!,
+      sourceInstitution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_institution'],
+      )!,
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -1933,9 +2788,12 @@ class Investment extends DataClass implements Insertable<Investment> {
   /// Valor do aporte armazenado estritamente em centavos.
   final int valueCents;
   final String institution;
+
+  /// Instituição de origem de onde saiu o dinheiro para o aporte.
+  final String sourceInstitution;
   final DateTime date;
 
-  /// Cor única atribuída ao investimento/classe de ativo (ARGB).
+  /// Cor exclusiva atribuída pela categoria de investimento (ARGB).
   final int colorHex;
   const Investment({
     required this.code,
@@ -1943,6 +2801,7 @@ class Investment extends DataClass implements Insertable<Investment> {
     required this.type,
     required this.valueCents,
     required this.institution,
+    required this.sourceInstitution,
     required this.date,
     required this.colorHex,
   });
@@ -1954,6 +2813,7 @@ class Investment extends DataClass implements Insertable<Investment> {
     map['type'] = Variable<String>(type);
     map['value_cents'] = Variable<int>(valueCents);
     map['institution'] = Variable<String>(institution);
+    map['source_institution'] = Variable<String>(sourceInstitution);
     map['date'] = Variable<DateTime>(date);
     map['color_hex'] = Variable<int>(colorHex);
     return map;
@@ -1966,6 +2826,7 @@ class Investment extends DataClass implements Insertable<Investment> {
       type: Value(type),
       valueCents: Value(valueCents),
       institution: Value(institution),
+      sourceInstitution: Value(sourceInstitution),
       date: Value(date),
       colorHex: Value(colorHex),
     );
@@ -1982,6 +2843,7 @@ class Investment extends DataClass implements Insertable<Investment> {
       type: serializer.fromJson<String>(json['type']),
       valueCents: serializer.fromJson<int>(json['valueCents']),
       institution: serializer.fromJson<String>(json['institution']),
+      sourceInstitution: serializer.fromJson<String>(json['sourceInstitution']),
       date: serializer.fromJson<DateTime>(json['date']),
       colorHex: serializer.fromJson<int>(json['colorHex']),
     );
@@ -1995,6 +2857,7 @@ class Investment extends DataClass implements Insertable<Investment> {
       'type': serializer.toJson<String>(type),
       'valueCents': serializer.toJson<int>(valueCents),
       'institution': serializer.toJson<String>(institution),
+      'sourceInstitution': serializer.toJson<String>(sourceInstitution),
       'date': serializer.toJson<DateTime>(date),
       'colorHex': serializer.toJson<int>(colorHex),
     };
@@ -2006,6 +2869,7 @@ class Investment extends DataClass implements Insertable<Investment> {
     String? type,
     int? valueCents,
     String? institution,
+    String? sourceInstitution,
     DateTime? date,
     int? colorHex,
   }) => Investment(
@@ -2014,6 +2878,7 @@ class Investment extends DataClass implements Insertable<Investment> {
     type: type ?? this.type,
     valueCents: valueCents ?? this.valueCents,
     institution: institution ?? this.institution,
+    sourceInstitution: sourceInstitution ?? this.sourceInstitution,
     date: date ?? this.date,
     colorHex: colorHex ?? this.colorHex,
   );
@@ -2028,6 +2893,9 @@ class Investment extends DataClass implements Insertable<Investment> {
       institution: data.institution.present
           ? data.institution.value
           : this.institution,
+      sourceInstitution: data.sourceInstitution.present
+          ? data.sourceInstitution.value
+          : this.sourceInstitution,
       date: data.date.present ? data.date.value : this.date,
       colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
     );
@@ -2041,6 +2909,7 @@ class Investment extends DataClass implements Insertable<Investment> {
           ..write('type: $type, ')
           ..write('valueCents: $valueCents, ')
           ..write('institution: $institution, ')
+          ..write('sourceInstitution: $sourceInstitution, ')
           ..write('date: $date, ')
           ..write('colorHex: $colorHex')
           ..write(')'))
@@ -2054,6 +2923,7 @@ class Investment extends DataClass implements Insertable<Investment> {
     type,
     valueCents,
     institution,
+    sourceInstitution,
     date,
     colorHex,
   );
@@ -2066,6 +2936,7 @@ class Investment extends DataClass implements Insertable<Investment> {
           other.type == this.type &&
           other.valueCents == this.valueCents &&
           other.institution == this.institution &&
+          other.sourceInstitution == this.sourceInstitution &&
           other.date == this.date &&
           other.colorHex == this.colorHex);
 }
@@ -2076,6 +2947,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
   final Value<String> type;
   final Value<int> valueCents;
   final Value<String> institution;
+  final Value<String> sourceInstitution;
   final Value<DateTime> date;
   final Value<int> colorHex;
   const InvestmentsCompanion({
@@ -2084,6 +2956,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
     this.type = const Value.absent(),
     this.valueCents = const Value.absent(),
     this.institution = const Value.absent(),
+    this.sourceInstitution = const Value.absent(),
     this.date = const Value.absent(),
     this.colorHex = const Value.absent(),
   });
@@ -2093,6 +2966,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
     required String type,
     required int valueCents,
     required String institution,
+    this.sourceInstitution = const Value.absent(),
     required DateTime date,
     this.colorHex = const Value.absent(),
   }) : userCode = Value(userCode),
@@ -2106,6 +2980,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
     Expression<String>? type,
     Expression<int>? valueCents,
     Expression<String>? institution,
+    Expression<String>? sourceInstitution,
     Expression<DateTime>? date,
     Expression<int>? colorHex,
   }) {
@@ -2115,6 +2990,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
       if (type != null) 'type': type,
       if (valueCents != null) 'value_cents': valueCents,
       if (institution != null) 'institution': institution,
+      if (sourceInstitution != null) 'source_institution': sourceInstitution,
       if (date != null) 'date': date,
       if (colorHex != null) 'color_hex': colorHex,
     });
@@ -2126,6 +3002,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
     Value<String>? type,
     Value<int>? valueCents,
     Value<String>? institution,
+    Value<String>? sourceInstitution,
     Value<DateTime>? date,
     Value<int>? colorHex,
   }) {
@@ -2135,6 +3012,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
       type: type ?? this.type,
       valueCents: valueCents ?? this.valueCents,
       institution: institution ?? this.institution,
+      sourceInstitution: sourceInstitution ?? this.sourceInstitution,
       date: date ?? this.date,
       colorHex: colorHex ?? this.colorHex,
     );
@@ -2158,6 +3036,9 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
     if (institution.present) {
       map['institution'] = Variable<String>(institution.value);
     }
+    if (sourceInstitution.present) {
+      map['source_institution'] = Variable<String>(sourceInstitution.value);
+    }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
@@ -2175,6 +3056,7 @@ class InvestmentsCompanion extends UpdateCompanion<Investment> {
           ..write('type: $type, ')
           ..write('valueCents: $valueCents, ')
           ..write('institution: $institution, ')
+          ..write('sourceInstitution: $sourceInstitution, ')
           ..write('date: $date, ')
           ..write('colorHex: $colorHex')
           ..write(')'))
@@ -2268,6 +3150,18 @@ class $CreditCardsTable extends CreditCards
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _colorHexMeta = const VerificationMeta(
+    'colorHex',
+  );
+  @override
+  late final GeneratedColumn<int> colorHex = GeneratedColumn<int>(
+    'color_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0xFFFCECF3),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     code,
@@ -2277,6 +3171,7 @@ class $CreditCardsTable extends CreditCards
     limitCents,
     closingDay,
     dueDay,
+    colorHex,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2347,6 +3242,12 @@ class $CreditCardsTable extends CreditCards
     } else if (isInserting) {
       context.missing(_dueDayMeta);
     }
+    if (data.containsKey('color_hex')) {
+      context.handle(
+        _colorHexMeta,
+        colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta),
+      );
+    }
     return context;
   }
 
@@ -2384,6 +3285,10 @@ class $CreditCardsTable extends CreditCards
         DriftSqlType.int,
         data['${effectivePrefix}due_day'],
       )!,
+      colorHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_hex'],
+      )!,
     );
   }
 
@@ -2407,6 +3312,9 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
 
   /// Dia de vencimento da fatura (1 a 31).
   final int dueDay;
+
+  /// Cor exclusiva ARGB atribuída ao cartão de crédito.
+  final int colorHex;
   const CreditCard({
     required this.code,
     required this.userCode,
@@ -2415,6 +3323,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
     required this.limitCents,
     required this.closingDay,
     required this.dueDay,
+    required this.colorHex,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2426,6 +3335,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
     map['limit_cents'] = Variable<int>(limitCents);
     map['closing_day'] = Variable<int>(closingDay);
     map['due_day'] = Variable<int>(dueDay);
+    map['color_hex'] = Variable<int>(colorHex);
     return map;
   }
 
@@ -2438,6 +3348,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
       limitCents: Value(limitCents),
       closingDay: Value(closingDay),
       dueDay: Value(dueDay),
+      colorHex: Value(colorHex),
     );
   }
 
@@ -2454,6 +3365,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
       limitCents: serializer.fromJson<int>(json['limitCents']),
       closingDay: serializer.fromJson<int>(json['closingDay']),
       dueDay: serializer.fromJson<int>(json['dueDay']),
+      colorHex: serializer.fromJson<int>(json['colorHex']),
     );
   }
   @override
@@ -2467,6 +3379,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
       'limitCents': serializer.toJson<int>(limitCents),
       'closingDay': serializer.toJson<int>(closingDay),
       'dueDay': serializer.toJson<int>(dueDay),
+      'colorHex': serializer.toJson<int>(colorHex),
     };
   }
 
@@ -2478,6 +3391,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
     int? limitCents,
     int? closingDay,
     int? dueDay,
+    int? colorHex,
   }) => CreditCard(
     code: code ?? this.code,
     userCode: userCode ?? this.userCode,
@@ -2486,6 +3400,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
     limitCents: limitCents ?? this.limitCents,
     closingDay: closingDay ?? this.closingDay,
     dueDay: dueDay ?? this.dueDay,
+    colorHex: colorHex ?? this.colorHex,
   );
   CreditCard copyWithCompanion(CreditCardsCompanion data) {
     return CreditCard(
@@ -2502,6 +3417,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
           ? data.closingDay.value
           : this.closingDay,
       dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
     );
   }
 
@@ -2514,7 +3430,8 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
           ..write('institution: $institution, ')
           ..write('limitCents: $limitCents, ')
           ..write('closingDay: $closingDay, ')
-          ..write('dueDay: $dueDay')
+          ..write('dueDay: $dueDay, ')
+          ..write('colorHex: $colorHex')
           ..write(')'))
         .toString();
   }
@@ -2528,6 +3445,7 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
     limitCents,
     closingDay,
     dueDay,
+    colorHex,
   );
   @override
   bool operator ==(Object other) =>
@@ -2539,7 +3457,8 @@ class CreditCard extends DataClass implements Insertable<CreditCard> {
           other.institution == this.institution &&
           other.limitCents == this.limitCents &&
           other.closingDay == this.closingDay &&
-          other.dueDay == this.dueDay);
+          other.dueDay == this.dueDay &&
+          other.colorHex == this.colorHex);
 }
 
 class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
@@ -2550,6 +3469,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
   final Value<int> limitCents;
   final Value<int> closingDay;
   final Value<int> dueDay;
+  final Value<int> colorHex;
   const CreditCardsCompanion({
     this.code = const Value.absent(),
     this.userCode = const Value.absent(),
@@ -2558,6 +3478,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
     this.limitCents = const Value.absent(),
     this.closingDay = const Value.absent(),
     this.dueDay = const Value.absent(),
+    this.colorHex = const Value.absent(),
   });
   CreditCardsCompanion.insert({
     this.code = const Value.absent(),
@@ -2567,6 +3488,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
     required int limitCents,
     required int closingDay,
     required int dueDay,
+    this.colorHex = const Value.absent(),
   }) : userCode = Value(userCode),
        name = Value(name),
        institution = Value(institution),
@@ -2581,6 +3503,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
     Expression<int>? limitCents,
     Expression<int>? closingDay,
     Expression<int>? dueDay,
+    Expression<int>? colorHex,
   }) {
     return RawValuesInsertable({
       if (code != null) 'code': code,
@@ -2590,6 +3513,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
       if (limitCents != null) 'limit_cents': limitCents,
       if (closingDay != null) 'closing_day': closingDay,
       if (dueDay != null) 'due_day': dueDay,
+      if (colorHex != null) 'color_hex': colorHex,
     });
   }
 
@@ -2601,6 +3525,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
     Value<int>? limitCents,
     Value<int>? closingDay,
     Value<int>? dueDay,
+    Value<int>? colorHex,
   }) {
     return CreditCardsCompanion(
       code: code ?? this.code,
@@ -2610,6 +3535,7 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
       limitCents: limitCents ?? this.limitCents,
       closingDay: closingDay ?? this.closingDay,
       dueDay: dueDay ?? this.dueDay,
+      colorHex: colorHex ?? this.colorHex,
     );
   }
 
@@ -2637,6 +3563,9 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
     if (dueDay.present) {
       map['due_day'] = Variable<int>(dueDay.value);
     }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<int>(colorHex.value);
+    }
     return map;
   }
 
@@ -2649,7 +3578,8 @@ class CreditCardsCompanion extends UpdateCompanion<CreditCard> {
           ..write('institution: $institution, ')
           ..write('limitCents: $limitCents, ')
           ..write('closingDay: $closingDay, ')
-          ..write('dueDay: $dueDay')
+          ..write('dueDay: $dueDay, ')
+          ..write('colorHex: $colorHex')
           ..write(')'))
         .toString();
   }
@@ -3198,6 +4128,18 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       'REFERENCES expense_subcategories (code) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _institutionMeta = const VerificationMeta(
+    'institution',
+  );
+  @override
+  late final GeneratedColumn<String> institution = GeneratedColumn<String>(
+    'institution',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     code,
@@ -3209,6 +4151,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     invoiceCode,
     categoryCode,
     subcategoryCode,
+    institution,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3287,6 +4230,15 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         ),
       );
     }
+    if (data.containsKey('institution')) {
+      context.handle(
+        _institutionMeta,
+        institution.isAcceptableOrUnknown(
+          data['institution']!,
+          _institutionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3334,6 +4286,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.int,
         data['${effectivePrefix}subcategory_code'],
       ),
+      institution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}institution'],
+      )!,
     );
   }
 
@@ -3360,6 +4316,9 @@ class Expense extends DataClass implements Insertable<Expense> {
   final int? invoiceCode;
   final int? categoryCode;
   final int? subcategoryCode;
+
+  /// Instituição financeira de origem da despesa.
+  final String institution;
   const Expense({
     required this.code,
     required this.userCode,
@@ -3370,6 +4329,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     this.invoiceCode,
     this.categoryCode,
     this.subcategoryCode,
+    required this.institution,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3393,6 +4353,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || subcategoryCode != null) {
       map['subcategory_code'] = Variable<int>(subcategoryCode);
     }
+    map['institution'] = Variable<String>(institution);
     return map;
   }
 
@@ -3413,6 +4374,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       subcategoryCode: subcategoryCode == null && nullToAbsent
           ? const Value.absent()
           : Value(subcategoryCode),
+      institution: Value(institution),
     );
   }
 
@@ -3431,6 +4393,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       invoiceCode: serializer.fromJson<int?>(json['invoiceCode']),
       categoryCode: serializer.fromJson<int?>(json['categoryCode']),
       subcategoryCode: serializer.fromJson<int?>(json['subcategoryCode']),
+      institution: serializer.fromJson<String>(json['institution']),
     );
   }
   @override
@@ -3446,6 +4409,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'invoiceCode': serializer.toJson<int?>(invoiceCode),
       'categoryCode': serializer.toJson<int?>(categoryCode),
       'subcategoryCode': serializer.toJson<int?>(subcategoryCode),
+      'institution': serializer.toJson<String>(institution),
     };
   }
 
@@ -3459,6 +4423,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     Value<int?> invoiceCode = const Value.absent(),
     Value<int?> categoryCode = const Value.absent(),
     Value<int?> subcategoryCode = const Value.absent(),
+    String? institution,
   }) => Expense(
     code: code ?? this.code,
     userCode: userCode ?? this.userCode,
@@ -3471,6 +4436,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     subcategoryCode: subcategoryCode.present
         ? subcategoryCode.value
         : this.subcategoryCode,
+    institution: institution ?? this.institution,
   );
   Expense copyWithCompanion(ExpensesCompanion data) {
     return Expense(
@@ -3493,6 +4459,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       subcategoryCode: data.subcategoryCode.present
           ? data.subcategoryCode.value
           : this.subcategoryCode,
+      institution: data.institution.present
+          ? data.institution.value
+          : this.institution,
     );
   }
 
@@ -3507,7 +4476,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('paymentMethod: $paymentMethod, ')
           ..write('invoiceCode: $invoiceCode, ')
           ..write('categoryCode: $categoryCode, ')
-          ..write('subcategoryCode: $subcategoryCode')
+          ..write('subcategoryCode: $subcategoryCode, ')
+          ..write('institution: $institution')
           ..write(')'))
         .toString();
   }
@@ -3523,6 +4493,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     invoiceCode,
     categoryCode,
     subcategoryCode,
+    institution,
   );
   @override
   bool operator ==(Object other) =>
@@ -3536,7 +4507,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.paymentMethod == this.paymentMethod &&
           other.invoiceCode == this.invoiceCode &&
           other.categoryCode == this.categoryCode &&
-          other.subcategoryCode == this.subcategoryCode);
+          other.subcategoryCode == this.subcategoryCode &&
+          other.institution == this.institution);
 }
 
 class ExpensesCompanion extends UpdateCompanion<Expense> {
@@ -3549,6 +4521,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<int?> invoiceCode;
   final Value<int?> categoryCode;
   final Value<int?> subcategoryCode;
+  final Value<String> institution;
   const ExpensesCompanion({
     this.code = const Value.absent(),
     this.userCode = const Value.absent(),
@@ -3559,6 +4532,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.invoiceCode = const Value.absent(),
     this.categoryCode = const Value.absent(),
     this.subcategoryCode = const Value.absent(),
+    this.institution = const Value.absent(),
   });
   ExpensesCompanion.insert({
     this.code = const Value.absent(),
@@ -3570,6 +4544,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.invoiceCode = const Value.absent(),
     this.categoryCode = const Value.absent(),
     this.subcategoryCode = const Value.absent(),
+    this.institution = const Value.absent(),
   }) : userCode = Value(userCode),
        type = Value(type),
        valueCents = Value(valueCents),
@@ -3585,6 +4560,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<int>? invoiceCode,
     Expression<int>? categoryCode,
     Expression<int>? subcategoryCode,
+    Expression<String>? institution,
   }) {
     return RawValuesInsertable({
       if (code != null) 'code': code,
@@ -3596,6 +4572,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (invoiceCode != null) 'invoice_code': invoiceCode,
       if (categoryCode != null) 'category_code': categoryCode,
       if (subcategoryCode != null) 'subcategory_code': subcategoryCode,
+      if (institution != null) 'institution': institution,
     });
   }
 
@@ -3609,6 +4586,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<int?>? invoiceCode,
     Value<int?>? categoryCode,
     Value<int?>? subcategoryCode,
+    Value<String>? institution,
   }) {
     return ExpensesCompanion(
       code: code ?? this.code,
@@ -3620,6 +4598,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       invoiceCode: invoiceCode ?? this.invoiceCode,
       categoryCode: categoryCode ?? this.categoryCode,
       subcategoryCode: subcategoryCode ?? this.subcategoryCode,
+      institution: institution ?? this.institution,
     );
   }
 
@@ -3655,6 +4634,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (subcategoryCode.present) {
       map['subcategory_code'] = Variable<int>(subcategoryCode.value);
     }
+    if (institution.present) {
+      map['institution'] = Variable<String>(institution.value);
+    }
     return map;
   }
 
@@ -3669,7 +4651,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('paymentMethod: $paymentMethod, ')
           ..write('invoiceCode: $invoiceCode, ')
           ..write('categoryCode: $categoryCode, ')
-          ..write('subcategoryCode: $subcategoryCode')
+          ..write('subcategoryCode: $subcategoryCode, ')
+          ..write('institution: $institution')
           ..write(')'))
         .toString();
   }
@@ -4600,6 +5583,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ExpenseSubcategoriesTable(this);
   late final $FinancialInstitutionsTable financialInstitutions =
       $FinancialInstitutionsTable(this);
+  late final $InvestmentCategoriesTable investmentCategories =
+      $InvestmentCategoriesTable(this);
+  late final $InvestmentGoalsTable investmentGoals = $InvestmentGoalsTable(
+    this,
+  );
   late final $IncomesTable incomes = $IncomesTable(this);
   late final $InvestmentsTable investments = $InvestmentsTable(this);
   late final $CreditCardsTable creditCards = $CreditCardsTable(this);
@@ -4629,6 +5617,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     expenseCategories,
     expenseSubcategories,
     financialInstitutions,
+    investmentCategories,
+    investmentGoals,
     incomes,
     investments,
     creditCards,
@@ -4658,6 +5648,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('financial_institutions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('investment_categories', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('investment_goals', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -4805,6 +5809,51 @@ final class $$UsersTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _financialInstitutionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $InvestmentCategoriesTable,
+    List<InvestmentCategory>
+  >
+  _investmentCategoriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.investmentCategories,
+        aliasName: 'users__code__investment_categories__user_code',
+      );
+
+  $$InvestmentCategoriesTableProcessedTableManager
+  get investmentCategoriesRefs {
+    final manager = $$InvestmentCategoriesTableTableManager(
+      $_db,
+      $_db.investmentCategories,
+    ).filter((f) => f.userCode.code.sqlEquals($_itemColumn<int>('code')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _investmentCategoriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$InvestmentGoalsTable, List<InvestmentGoal>>
+  _investmentGoalsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.investmentGoals,
+    aliasName: 'users__code__investment_goals__user_code',
+  );
+
+  $$InvestmentGoalsTableProcessedTableManager get investmentGoalsRefs {
+    final manager = $$InvestmentGoalsTableTableManager(
+      $_db,
+      $_db.investmentGoals,
+    ).filter((f) => f.userCode.code.sqlEquals($_itemColumn<int>('code')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _investmentGoalsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -4987,6 +6036,56 @@ class $$UsersTableFilterComposer extends Composer<_$AppDatabase, $UsersTable> {
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> investmentCategoriesRefs(
+    Expression<bool> Function($$InvestmentCategoriesTableFilterComposer f) f,
+  ) {
+    final $$InvestmentCategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.code,
+      referencedTable: $db.investmentCategories,
+      getReferencedColumn: (t) => t.userCode,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentCategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.investmentCategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> investmentGoalsRefs(
+    Expression<bool> Function($$InvestmentGoalsTableFilterComposer f) f,
+  ) {
+    final $$InvestmentGoalsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.code,
+      referencedTable: $db.investmentGoals,
+      getReferencedColumn: (t) => t.userCode,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentGoalsTableFilterComposer(
+            $db: $db,
+            $table: $db.investmentGoals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 
@@ -5222,6 +6321,57 @@ class $$UsersTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> investmentCategoriesRefs<T extends Object>(
+    Expression<T> Function($$InvestmentCategoriesTableAnnotationComposer a) f,
+  ) {
+    final $$InvestmentCategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.investmentCategories,
+          getReferencedColumn: (t) => t.userCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InvestmentCategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.investmentCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> investmentGoalsRefs<T extends Object>(
+    Expression<T> Function($$InvestmentGoalsTableAnnotationComposer a) f,
+  ) {
+    final $$InvestmentGoalsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.code,
+      referencedTable: $db.investmentGoals,
+      getReferencedColumn: (t) => t.userCode,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentGoalsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.investmentGoals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> incomesRefs<T extends Object>(
     Expression<T> Function($$IncomesTableAnnotationComposer a) f,
   ) {
@@ -5365,6 +6515,8 @@ class $$UsersTableTableManager
           PrefetchHooks Function({
             bool expenseCategoriesRefs,
             bool financialInstitutionsRefs,
+            bool investmentCategoriesRefs,
+            bool investmentGoalsRefs,
             bool incomesRefs,
             bool investmentsRefs,
             bool creditCardsRefs,
@@ -5419,6 +6571,8 @@ class $$UsersTableTableManager
               ({
                 expenseCategoriesRefs = false,
                 financialInstitutionsRefs = false,
+                investmentCategoriesRefs = false,
+                investmentGoalsRefs = false,
                 incomesRefs = false,
                 investmentsRefs = false,
                 creditCardsRefs = false,
@@ -5430,6 +6584,8 @@ class $$UsersTableTableManager
                   explicitlyWatchedTables: [
                     if (expenseCategoriesRefs) db.expenseCategories,
                     if (financialInstitutionsRefs) db.financialInstitutions,
+                    if (investmentCategoriesRefs) db.investmentCategories,
+                    if (investmentGoalsRefs) db.investmentGoals,
                     if (incomesRefs) db.incomes,
                     if (investmentsRefs) db.investments,
                     if (creditCardsRefs) db.creditCards,
@@ -5475,6 +6631,46 @@ class $$UsersTableTableManager
                                 table,
                                 p0,
                               ).financialInstitutionsRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'user_code',
+                          typedResults: items,
+                        ),
+                      if (investmentCategoriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          User,
+                          $UsersTable,
+                          InvestmentCategory,
+                          $InvestmentCategoriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$UsersTableReferences
+                              ._investmentCategoriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$UsersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).investmentCategoriesRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'user_code',
+                          typedResults: items,
+                        ),
+                      if (investmentGoalsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          User,
+                          $UsersTable,
+                          InvestmentGoal,
+                          $InvestmentGoalsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$UsersTableReferences
+                              ._investmentGoalsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$UsersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).investmentGoalsRefs,
                           currentColumn: 'code',
                           referencedColumn: 'user_code',
                           typedResults: items,
@@ -5598,6 +6794,8 @@ typedef $$UsersTableProcessedTableManager =
       PrefetchHooks Function({
         bool expenseCategoriesRefs,
         bool financialInstitutionsRefs,
+        bool investmentCategoriesRefs,
+        bool investmentGoalsRefs,
         bool incomesRefs,
         bool investmentsRefs,
         bool creditCardsRefs,
@@ -6746,12 +7944,14 @@ typedef $$FinancialInstitutionsTableCreateCompanionBuilder =
       Value<int> code,
       required int userCode,
       required String name,
+      Value<int> colorHex,
     });
 typedef $$FinancialInstitutionsTableUpdateCompanionBuilder =
     FinancialInstitutionsCompanion Function({
       Value<int> code,
       Value<int> userCode,
       Value<String> name,
+      Value<int> colorHex,
     });
 
 final class $$FinancialInstitutionsTableReferences
@@ -6804,6 +8004,11 @@ class $$FinancialInstitutionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$UsersTableFilterComposer get userCode {
     final $$UsersTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -6847,6 +8052,11 @@ class $$FinancialInstitutionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userCode {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6885,6 +8095,9 @@ class $$FinancialInstitutionsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
 
   $$UsersTableAnnotationComposer get userCode {
     final $$UsersTableAnnotationComposer composer = $composerBuilder(
@@ -6952,20 +8165,24 @@ class $$FinancialInstitutionsTableTableManager
                 Value<int> code = const Value.absent(),
                 Value<int> userCode = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<int> colorHex = const Value.absent(),
               }) => FinancialInstitutionsCompanion(
                 code: code,
                 userCode: userCode,
                 name: name,
+                colorHex: colorHex,
               ),
           createCompanionCallback:
               ({
                 Value<int> code = const Value.absent(),
                 required int userCode,
                 required String name,
+                Value<int> colorHex = const Value.absent(),
               }) => FinancialInstitutionsCompanion.insert(
                 code: code,
                 userCode: userCode,
                 name: name,
+                colorHex: colorHex,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7037,6 +8254,679 @@ typedef $$FinancialInstitutionsTableProcessedTableManager =
       $$FinancialInstitutionsTableUpdateCompanionBuilder,
       (FinancialInstitution, $$FinancialInstitutionsTableReferences),
       FinancialInstitution,
+      PrefetchHooks Function({bool userCode})
+    >;
+typedef $$InvestmentCategoriesTableCreateCompanionBuilder =
+    InvestmentCategoriesCompanion Function({
+      Value<int> code,
+      required int userCode,
+      required String name,
+      required int colorHex,
+      Value<bool> isDefault,
+    });
+typedef $$InvestmentCategoriesTableUpdateCompanionBuilder =
+    InvestmentCategoriesCompanion Function({
+      Value<int> code,
+      Value<int> userCode,
+      Value<String> name,
+      Value<int> colorHex,
+      Value<bool> isDefault,
+    });
+
+final class $$InvestmentCategoriesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $InvestmentCategoriesTable,
+          InvestmentCategory
+        > {
+  $$InvestmentCategoriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $UsersTable _userCodeTable(_$AppDatabase db) =>
+      db.users.createAlias('investment_categories__user_code__users__code');
+
+  $$UsersTableProcessedTableManager get userCode {
+    final $_column = $_itemColumn<int>('user_code')!;
+
+    final manager = $$UsersTableTableManager(
+      $_db,
+      $_db.users,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_userCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$InvestmentCategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $InvestmentCategoriesTable> {
+  $$InvestmentCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$UsersTableFilterComposer get userCode {
+    final $$UsersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableFilterComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentCategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $InvestmentCategoriesTable> {
+  $$InvestmentCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$UsersTableOrderingComposer get userCode {
+    final $$UsersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableOrderingComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentCategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InvestmentCategoriesTable> {
+  $$InvestmentCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  $$UsersTableAnnotationComposer get userCode {
+    final $$UsersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InvestmentCategoriesTable,
+          InvestmentCategory,
+          $$InvestmentCategoriesTableFilterComposer,
+          $$InvestmentCategoriesTableOrderingComposer,
+          $$InvestmentCategoriesTableAnnotationComposer,
+          $$InvestmentCategoriesTableCreateCompanionBuilder,
+          $$InvestmentCategoriesTableUpdateCompanionBuilder,
+          (InvestmentCategory, $$InvestmentCategoriesTableReferences),
+          InvestmentCategory,
+          PrefetchHooks Function({bool userCode})
+        > {
+  $$InvestmentCategoriesTableTableManager(
+    _$AppDatabase db,
+    $InvestmentCategoriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InvestmentCategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InvestmentCategoriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$InvestmentCategoriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                Value<int> userCode = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> colorHex = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+              }) => InvestmentCategoriesCompanion(
+                code: code,
+                userCode: userCode,
+                name: name,
+                colorHex: colorHex,
+                isDefault: isDefault,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                required int userCode,
+                required String name,
+                required int colorHex,
+                Value<bool> isDefault = const Value.absent(),
+              }) => InvestmentCategoriesCompanion.insert(
+                code: code,
+                userCode: userCode,
+                name: name,
+                colorHex: colorHex,
+                isDefault: isDefault,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$InvestmentCategoriesTable, InvestmentCategory>(
+                    table,
+                  ),
+                  $$InvestmentCategoriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({userCode = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (userCode) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.userCode,
+                                referencedTable:
+                                    $$InvestmentCategoriesTableReferences
+                                        ._userCodeTable(db),
+                                referencedColumn:
+                                    $$InvestmentCategoriesTableReferences
+                                        ._userCodeTable(db)
+                                        .code,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$InvestmentCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InvestmentCategoriesTable,
+      InvestmentCategory,
+      $$InvestmentCategoriesTableFilterComposer,
+      $$InvestmentCategoriesTableOrderingComposer,
+      $$InvestmentCategoriesTableAnnotationComposer,
+      $$InvestmentCategoriesTableCreateCompanionBuilder,
+      $$InvestmentCategoriesTableUpdateCompanionBuilder,
+      (InvestmentCategory, $$InvestmentCategoriesTableReferences),
+      InvestmentCategory,
+      PrefetchHooks Function({bool userCode})
+    >;
+typedef $$InvestmentGoalsTableCreateCompanionBuilder =
+    InvestmentGoalsCompanion Function({
+      Value<int> code,
+      required int userCode,
+      required String name,
+      required int targetCents,
+      required String iconKey,
+      Value<DateTime?> deadline,
+    });
+typedef $$InvestmentGoalsTableUpdateCompanionBuilder =
+    InvestmentGoalsCompanion Function({
+      Value<int> code,
+      Value<int> userCode,
+      Value<String> name,
+      Value<int> targetCents,
+      Value<String> iconKey,
+      Value<DateTime?> deadline,
+    });
+
+final class $$InvestmentGoalsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $InvestmentGoalsTable, InvestmentGoal> {
+  $$InvestmentGoalsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $UsersTable _userCodeTable(_$AppDatabase db) =>
+      db.users.createAlias('investment_goals__user_code__users__code');
+
+  $$UsersTableProcessedTableManager get userCode {
+    final $_column = $_itemColumn<int>('user_code')!;
+
+    final manager = $$UsersTableTableManager(
+      $_db,
+      $_db.users,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_userCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$InvestmentGoalsTableFilterComposer
+    extends Composer<_$AppDatabase, $InvestmentGoalsTable> {
+  $$InvestmentGoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get targetCents => $composableBuilder(
+    column: $table.targetCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deadline => $composableBuilder(
+    column: $table.deadline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$UsersTableFilterComposer get userCode {
+    final $$UsersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableFilterComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentGoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InvestmentGoalsTable> {
+  $$InvestmentGoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetCents => $composableBuilder(
+    column: $table.targetCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deadline => $composableBuilder(
+    column: $table.deadline,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$UsersTableOrderingComposer get userCode {
+    final $$UsersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableOrderingComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentGoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InvestmentGoalsTable> {
+  $$InvestmentGoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get targetCents => $composableBuilder(
+    column: $table.targetCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deadline =>
+      $composableBuilder(column: $table.deadline, builder: (column) => column);
+
+  $$UsersTableAnnotationComposer get userCode {
+    final $$UsersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InvestmentGoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InvestmentGoalsTable,
+          InvestmentGoal,
+          $$InvestmentGoalsTableFilterComposer,
+          $$InvestmentGoalsTableOrderingComposer,
+          $$InvestmentGoalsTableAnnotationComposer,
+          $$InvestmentGoalsTableCreateCompanionBuilder,
+          $$InvestmentGoalsTableUpdateCompanionBuilder,
+          (InvestmentGoal, $$InvestmentGoalsTableReferences),
+          InvestmentGoal,
+          PrefetchHooks Function({bool userCode})
+        > {
+  $$InvestmentGoalsTableTableManager(
+    _$AppDatabase db,
+    $InvestmentGoalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InvestmentGoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InvestmentGoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InvestmentGoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                Value<int> userCode = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> targetCents = const Value.absent(),
+                Value<String> iconKey = const Value.absent(),
+                Value<DateTime?> deadline = const Value.absent(),
+              }) => InvestmentGoalsCompanion(
+                code: code,
+                userCode: userCode,
+                name: name,
+                targetCents: targetCents,
+                iconKey: iconKey,
+                deadline: deadline,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                required int userCode,
+                required String name,
+                required int targetCents,
+                required String iconKey,
+                Value<DateTime?> deadline = const Value.absent(),
+              }) => InvestmentGoalsCompanion.insert(
+                code: code,
+                userCode: userCode,
+                name: name,
+                targetCents: targetCents,
+                iconKey: iconKey,
+                deadline: deadline,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$InvestmentGoalsTable, InvestmentGoal>(table),
+                  $$InvestmentGoalsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({userCode = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (userCode) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.userCode,
+                                referencedTable:
+                                    $$InvestmentGoalsTableReferences
+                                        ._userCodeTable(db),
+                                referencedColumn:
+                                    $$InvestmentGoalsTableReferences
+                                        ._userCodeTable(db)
+                                        .code,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$InvestmentGoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InvestmentGoalsTable,
+      InvestmentGoal,
+      $$InvestmentGoalsTableFilterComposer,
+      $$InvestmentGoalsTableOrderingComposer,
+      $$InvestmentGoalsTableAnnotationComposer,
+      $$InvestmentGoalsTableCreateCompanionBuilder,
+      $$InvestmentGoalsTableUpdateCompanionBuilder,
+      (InvestmentGoal, $$InvestmentGoalsTableReferences),
+      InvestmentGoal,
       PrefetchHooks Function({bool userCode})
     >;
 typedef $$IncomesTableCreateCompanionBuilder =
@@ -7418,6 +9308,7 @@ typedef $$InvestmentsTableCreateCompanionBuilder =
       required String type,
       required int valueCents,
       required String institution,
+      Value<String> sourceInstitution,
       required DateTime date,
       Value<int> colorHex,
     });
@@ -7428,6 +9319,7 @@ typedef $$InvestmentsTableUpdateCompanionBuilder =
       Value<String> type,
       Value<int> valueCents,
       Value<String> institution,
+      Value<String> sourceInstitution,
       Value<DateTime> date,
       Value<int> colorHex,
     });
@@ -7480,6 +9372,11 @@ class $$InvestmentsTableFilterComposer
 
   ColumnFilters<String> get institution => $composableBuilder(
     column: $table.institution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceInstitution => $composableBuilder(
+    column: $table.sourceInstitution,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7546,6 +9443,11 @@ class $$InvestmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceInstitution => $composableBuilder(
+    column: $table.sourceInstitution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
@@ -7602,6 +9504,11 @@ class $$InvestmentsTableAnnotationComposer
 
   GeneratedColumn<String> get institution => $composableBuilder(
     column: $table.institution,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceInstitution => $composableBuilder(
+    column: $table.sourceInstitution,
     builder: (column) => column,
   );
 
@@ -7668,6 +9575,7 @@ class $$InvestmentsTableTableManager
                 Value<String> type = const Value.absent(),
                 Value<int> valueCents = const Value.absent(),
                 Value<String> institution = const Value.absent(),
+                Value<String> sourceInstitution = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int> colorHex = const Value.absent(),
               }) => InvestmentsCompanion(
@@ -7676,6 +9584,7 @@ class $$InvestmentsTableTableManager
                 type: type,
                 valueCents: valueCents,
                 institution: institution,
+                sourceInstitution: sourceInstitution,
                 date: date,
                 colorHex: colorHex,
               ),
@@ -7686,6 +9595,7 @@ class $$InvestmentsTableTableManager
                 required String type,
                 required int valueCents,
                 required String institution,
+                Value<String> sourceInstitution = const Value.absent(),
                 required DateTime date,
                 Value<int> colorHex = const Value.absent(),
               }) => InvestmentsCompanion.insert(
@@ -7694,6 +9604,7 @@ class $$InvestmentsTableTableManager
                 type: type,
                 valueCents: valueCents,
                 institution: institution,
+                sourceInstitution: sourceInstitution,
                 date: date,
                 colorHex: colorHex,
               ),
@@ -7773,6 +9684,7 @@ typedef $$CreditCardsTableCreateCompanionBuilder =
       required int limitCents,
       required int closingDay,
       required int dueDay,
+      Value<int> colorHex,
     });
 typedef $$CreditCardsTableUpdateCompanionBuilder =
     CreditCardsCompanion Function({
@@ -7783,6 +9695,7 @@ typedef $$CreditCardsTableUpdateCompanionBuilder =
       Value<int> limitCents,
       Value<int> closingDay,
       Value<int> dueDay,
+      Value<int> colorHex,
     });
 
 final class $$CreditCardsTableReferences
@@ -7890,6 +9803,11 @@ class $$CreditCardsTableFilterComposer
 
   ColumnFilters<int> get dueDay => $composableBuilder(
     column: $table.dueDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8007,6 +9925,11 @@ class $$CreditCardsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get colorHex => $composableBuilder(
+    column: $table.colorHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userCode {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8063,6 +9986,9 @@ class $$CreditCardsTableAnnotationComposer
 
   GeneratedColumn<int> get dueDay =>
       $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<int> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
 
   $$UsersTableAnnotationComposer get userCode {
     final $$UsersTableAnnotationComposer composer = $composerBuilder(
@@ -8178,6 +10104,7 @@ class $$CreditCardsTableTableManager
                 Value<int> limitCents = const Value.absent(),
                 Value<int> closingDay = const Value.absent(),
                 Value<int> dueDay = const Value.absent(),
+                Value<int> colorHex = const Value.absent(),
               }) => CreditCardsCompanion(
                 code: code,
                 userCode: userCode,
@@ -8186,6 +10113,7 @@ class $$CreditCardsTableTableManager
                 limitCents: limitCents,
                 closingDay: closingDay,
                 dueDay: dueDay,
+                colorHex: colorHex,
               ),
           createCompanionCallback:
               ({
@@ -8196,6 +10124,7 @@ class $$CreditCardsTableTableManager
                 required int limitCents,
                 required int closingDay,
                 required int dueDay,
+                Value<int> colorHex = const Value.absent(),
               }) => CreditCardsCompanion.insert(
                 code: code,
                 userCode: userCode,
@@ -8204,6 +10133,7 @@ class $$CreditCardsTableTableManager
                 limitCents: limitCents,
                 closingDay: closingDay,
                 dueDay: dueDay,
+                colorHex: colorHex,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8765,6 +10695,7 @@ typedef $$ExpensesTableCreateCompanionBuilder =
       Value<int?> invoiceCode,
       Value<int?> categoryCode,
       Value<int?> subcategoryCode,
+      Value<String> institution,
     });
 typedef $$ExpensesTableUpdateCompanionBuilder =
     ExpensesCompanion Function({
@@ -8777,6 +10708,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder =
       Value<int?> invoiceCode,
       Value<int?> categoryCode,
       Value<int?> subcategoryCode,
+      Value<String> institution,
     });
 
 final class $$ExpensesTableReferences
@@ -8888,6 +10820,11 @@ class $$ExpensesTableFilterComposer
   get paymentMethod => $composableBuilder(
     column: $table.paymentMethod,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnFilters(column),
   );
 
   $$UsersTableFilterComposer get userCode {
@@ -9017,6 +10954,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userCode {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9139,6 +11081,11 @@ class $$ExpensesTableAnnotationComposer
         column: $table.paymentMethod,
         builder: (column) => column,
       );
+
+  GeneratedColumn<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => column,
+  );
 
   $$UsersTableAnnotationComposer get userCode {
     final $$UsersTableAnnotationComposer composer = $composerBuilder(
@@ -9277,6 +11224,7 @@ class $$ExpensesTableTableManager
                 Value<int?> invoiceCode = const Value.absent(),
                 Value<int?> categoryCode = const Value.absent(),
                 Value<int?> subcategoryCode = const Value.absent(),
+                Value<String> institution = const Value.absent(),
               }) => ExpensesCompanion(
                 code: code,
                 userCode: userCode,
@@ -9287,6 +11235,7 @@ class $$ExpensesTableTableManager
                 invoiceCode: invoiceCode,
                 categoryCode: categoryCode,
                 subcategoryCode: subcategoryCode,
+                institution: institution,
               ),
           createCompanionCallback:
               ({
@@ -9299,6 +11248,7 @@ class $$ExpensesTableTableManager
                 Value<int?> invoiceCode = const Value.absent(),
                 Value<int?> categoryCode = const Value.absent(),
                 Value<int?> subcategoryCode = const Value.absent(),
+                Value<String> institution = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 code: code,
                 userCode: userCode,
@@ -9309,6 +11259,7 @@ class $$ExpensesTableTableManager
                 invoiceCode: invoiceCode,
                 categoryCode: categoryCode,
                 subcategoryCode: subcategoryCode,
+                institution: institution,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10269,6 +12220,10 @@ class $AppDatabaseManager {
       $$ExpenseSubcategoriesTableTableManager(_db, _db.expenseSubcategories);
   $$FinancialInstitutionsTableTableManager get financialInstitutions =>
       $$FinancialInstitutionsTableTableManager(_db, _db.financialInstitutions);
+  $$InvestmentCategoriesTableTableManager get investmentCategories =>
+      $$InvestmentCategoriesTableTableManager(_db, _db.investmentCategories);
+  $$InvestmentGoalsTableTableManager get investmentGoals =>
+      $$InvestmentGoalsTableTableManager(_db, _db.investmentGoals);
   $$IncomesTableTableManager get incomes =>
       $$IncomesTableTableManager(_db, _db.incomes);
   $$InvestmentsTableTableManager get investments =>

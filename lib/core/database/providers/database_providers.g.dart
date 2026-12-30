@@ -321,6 +321,91 @@ final class MonthlyCashFlowProvider
 
 String _$monthlyCashFlowHash() => r'bfd9743c558b5ccf347a29204712916c1971db45';
 
+@ProviderFor(institutionBalances)
+final institutionBalancesProvider = InstitutionBalancesProvider._();
+
+final class InstitutionBalancesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<InstitutionBalanceSummary>>,
+          List<InstitutionBalanceSummary>,
+          Stream<List<InstitutionBalanceSummary>>
+        >
+    with
+        $FutureModifier<List<InstitutionBalanceSummary>>,
+        $StreamProvider<List<InstitutionBalanceSummary>> {
+  InstitutionBalancesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'institutionBalancesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$institutionBalancesHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<InstitutionBalanceSummary>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<InstitutionBalanceSummary>> create(Ref ref) {
+    return institutionBalances(ref);
+  }
+}
+
+String _$institutionBalancesHash() =>
+    r'f17022612e724c612c436ddedfeb42119702ef21';
+
+@ProviderFor(currentMonthIncomeBreakdown)
+final currentMonthIncomeBreakdownProvider =
+    CurrentMonthIncomeBreakdownProvider._();
+
+final class CurrentMonthIncomeBreakdownProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ExpenseCategorySlice>>,
+          List<ExpenseCategorySlice>,
+          Stream<List<ExpenseCategorySlice>>
+        >
+    with
+        $FutureModifier<List<ExpenseCategorySlice>>,
+        $StreamProvider<List<ExpenseCategorySlice>> {
+  CurrentMonthIncomeBreakdownProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'currentMonthIncomeBreakdownProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$currentMonthIncomeBreakdownHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<ExpenseCategorySlice>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<ExpenseCategorySlice>> create(Ref ref) {
+    return currentMonthIncomeBreakdown(ref);
+  }
+}
+
+String _$currentMonthIncomeBreakdownHash() =>
+    r'49a2da465a670d6249a575cb81f2e064a03752d5';
+
 @ProviderFor(currentMonthExpenseBreakdown)
 final currentMonthExpenseBreakdownProvider =
     CurrentMonthExpenseBreakdownProvider._();
@@ -810,6 +895,89 @@ final class InvestmentAllocationProvider
 
 String _$investmentAllocationHash() =>
     r'8b13b4e21441a17145d369ffead8755a783cbf2a';
+
+@ProviderFor(investmentCategories)
+final investmentCategoriesProvider = InvestmentCategoriesProvider._();
+
+final class InvestmentCategoriesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<InvestmentCategory>>,
+          List<InvestmentCategory>,
+          Stream<List<InvestmentCategory>>
+        >
+    with
+        $FutureModifier<List<InvestmentCategory>>,
+        $StreamProvider<List<InvestmentCategory>> {
+  InvestmentCategoriesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'investmentCategoriesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$investmentCategoriesHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<InvestmentCategory>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<InvestmentCategory>> create(Ref ref) {
+    return investmentCategories(ref);
+  }
+}
+
+String _$investmentCategoriesHash() =>
+    r'324eec4585b959afef7b1fb378858e1715c4e9a4';
+
+@ProviderFor(investmentGoals)
+final investmentGoalsProvider = InvestmentGoalsProvider._();
+
+final class InvestmentGoalsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<InvestmentGoal>>,
+          List<InvestmentGoal>,
+          Stream<List<InvestmentGoal>>
+        >
+    with
+        $FutureModifier<List<InvestmentGoal>>,
+        $StreamProvider<List<InvestmentGoal>> {
+  InvestmentGoalsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'investmentGoalsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$investmentGoalsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<InvestmentGoal>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<InvestmentGoal>> create(Ref ref) {
+    return investmentGoals(ref);
+  }
+}
+
+String _$investmentGoalsHash() => r'8f1fb30e30e64ada03a173a51ee96d4010585767';
 
 @ProviderFor(databaseFileStats)
 final databaseFileStatsProvider = DatabaseFileStatsProvider._();

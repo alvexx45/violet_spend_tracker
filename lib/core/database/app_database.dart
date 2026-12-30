@@ -20,6 +20,8 @@ part 'app_database.drift.dart';
     ExpenseCategories,
     ExpenseSubcategories,
     FinancialInstitutions,
+    InvestmentCategories,
+    InvestmentGoals,
     Incomes,
     Investments,
     CreditCards,
@@ -53,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaultUser;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -101,12 +103,31 @@ class AppDatabase extends _$AppDatabase {
               'ALTER TABLE investments ADD COLUMN color_hex INTEGER NOT NULL DEFAULT 4279592384;',
             );
           }
+          if (from < 4) {
+            await customStatement(
+              'ALTER TABLE financial_institutions ADD COLUMN color_hex INTEGER NOT NULL DEFAULT 4283723386;',
+            );
+            await customStatement(
+              "ALTER TABLE investments ADD COLUMN source_institution TEXT NOT NULL DEFAULT '';",
+            );
+            await customStatement(
+              "ALTER TABLE expenses ADD COLUMN institution TEXT NOT NULL DEFAULT '';",
+            );
+            await m.createTable(investmentCategories);
+            await m.createTable(investmentGoals);
+          }
+          if (from < 5) {
+            await customStatement(
+              'ALTER TABLE credit_cards ADD COLUMN color_hex INTEGER NOT NULL DEFAULT 4286578915;',
+            );
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
           if (seedDefaultUser) {
             final user = await usersDao.ensureDefaultUser();
             await categoriesDao.seedDefaultCategoriesIfEmpty(user.code);
+            await investmentsDao.seedDefaultCategoriesIfEmpty(user.code);
           }
         },
       );

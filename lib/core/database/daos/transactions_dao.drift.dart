@@ -13,6 +13,8 @@ mixin _$TransactionsDaoMixin on DatabaseAccessor<AppDatabase> {
       attachedDatabase.expenseSubcategories;
   $ExpensesTable get expenses => attachedDatabase.expenses;
   $InvestmentsTable get investments => attachedDatabase.investments;
+  $FinancialInstitutionsTable get financialInstitutions =>
+      attachedDatabase.financialInstitutions;
   TransactionsDaoManager get managers => TransactionsDaoManager(this);
 }
 
@@ -41,4 +43,9 @@ class TransactionsDaoManager {
       $$ExpensesTableTableManager(_db.attachedDatabase, _db.expenses);
   $$InvestmentsTableTableManager get investments =>
       $$InvestmentsTableTableManager(_db.attachedDatabase, _db.investments);
+  $$FinancialInstitutionsTableTableManager get financialInstitutions =>
+      $$FinancialInstitutionsTableTableManager(
+        _db.attachedDatabase,
+        _db.financialInstitutions,
+      );
 }

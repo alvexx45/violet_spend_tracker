@@ -62,10 +62,51 @@ class FinancialInstitutions extends Table {
 
   TextColumn get name => text()();
 
+  /// Cor única ARGB atribuída à instituição financeira.
+  IntColumn get colorHex => integer().withDefault(const Constant(0xFF546E7A))();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
         {userCode, name},
       ];
+}
+
+@DataClassName('InvestmentCategory')
+class InvestmentCategories extends Table {
+  IntColumn get code => integer().autoIncrement()();
+
+  IntColumn get userCode =>
+      integer().references(Users, #code, onDelete: KeyAction.cascade)();
+
+  TextColumn get name => text()();
+
+  /// Cor exclusiva ARGB atribuída à categoria de investimento.
+  IntColumn get colorHex => integer()();
+
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+        {userCode, name},
+      ];
+}
+
+@DataClassName('InvestmentGoal')
+class InvestmentGoals extends Table {
+  IntColumn get code => integer().autoIncrement()();
+
+  IntColumn get userCode =>
+      integer().references(Users, #code, onDelete: KeyAction.cascade)();
+
+  TextColumn get name => text()();
+
+  /// Meta monetária armazenada estritamente em centavos.
+  IntColumn get targetCents => integer()();
+
+  /// Chave do ícone personalizado da meta (ex.: house, car, travel, emergency).
+  TextColumn get iconKey => text()();
+
+  DateTimeColumn get deadline => dateTime().nullable()();
 }
 
 @DataClassName('Income')
@@ -104,9 +145,12 @@ class Investments extends Table {
 
   TextColumn get institution => text()();
 
+  /// Instituição de origem de onde saiu o dinheiro para o aporte.
+  TextColumn get sourceInstitution => text().withDefault(const Constant(''))();
+
   DateTimeColumn get date => dateTime()();
 
-  /// Cor única atribuída ao investimento/classe de ativo (ARGB).
+  /// Cor exclusiva atribuída pela categoria de investimento (ARGB).
   IntColumn get colorHex => integer().withDefault(const Constant(0xFF1565C0))();
 }
 
@@ -130,6 +174,9 @@ class CreditCards extends Table {
 
   /// Dia de vencimento da fatura (1 a 31).
   IntColumn get dueDay => integer().check(dueDay.isBetweenValues(1, 31))();
+
+  /// Cor exclusiva ARGB atribuída ao cartão de crédito.
+  IntColumn get colorHex => integer().withDefault(const Constant(0xFFFCECF3))();
 }
 
 @DataClassName('Invoice')
@@ -182,6 +229,9 @@ class Expenses extends Table {
   IntColumn get subcategoryCode => integer()
       .nullable()
       .references(ExpenseSubcategories, #code, onDelete: KeyAction.setNull)();
+
+  /// Instituição financeira de origem da despesa.
+  TextColumn get institution => text().withDefault(const Constant(''))();
 }
 
 @DataClassName('RecurringTransaction')

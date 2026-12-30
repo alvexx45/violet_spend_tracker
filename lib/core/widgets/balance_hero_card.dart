@@ -6,16 +6,19 @@ import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/currency_formatter.dart';
 
-/// Card principal de saldo disponível (`#B4F55A`).
+/// Card principal de saldo disponível.
 ///
-/// Na tela inicial, exibe indicação explícita para abrir a tela de
-/// Atividade recente ao tocar no card.
+/// Usa a cor da instituição quando `cardColorHex` é informado,
+/// ajustando o contraste do texto e dos chips automaticamente.
 class BalanceHeroCard extends StatelessWidget {
   const BalanceHeroCard({
     super.key,
     required this.balanceCents,
     required this.isVisible,
     required this.onToggleVisibility,
+    this.title = 'Saldo disponível',
+    this.cardColorHex,
+    this.institutionColorHex,
     this.onCardTap,
     this.onChipTap,
     this.chipLabel,
@@ -26,6 +29,9 @@ class BalanceHeroCard extends StatelessWidget {
   final int balanceCents;
   final bool isVisible;
   final VoidCallback onToggleVisibility;
+  final String title;
+  final int? cardColorHex;
+  final int? institutionColorHex;
   final VoidCallback? onCardTap;
   final VoidCallback? onChipTap;
   final String? chipLabel;
@@ -34,12 +40,24 @@ class BalanceHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bgColor =
+        cardColorHex != null ? Color(cardColorHex!) : AppColors.accentLime;
+    final isDarkBg = cardColorHex != null && bgColor.computeLuminance() < 0.45;
+    final fgColor = isDarkBg ? Colors.white : AppColors.inkBlack;
+    final softBg = isDarkBg
+        ? Colors.white.withValues(alpha: 0.16)
+        : (cardColorHex != null
+            ? AppColors.inkBlack.withValues(alpha: 0.08)
+            : AppColors.accentLimeSoft);
+    final badgeCircleBg = isDarkBg ? Colors.white : AppColors.inkBlack;
+    final badgeIconColor = isDarkBg ? bgColor : AppColors.accentLime;
+
     final formattedBalance = isVisible
         ? CurrencyFormatter.formatCents(balanceCents)
         : 'R\$ •••••';
 
     return Material(
-      color: AppColors.accentLime,
+      color: bgColor,
       borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
       child: InkWell(
         onTap: onCardTap,
@@ -48,110 +66,145 @@ class BalanceHeroCard extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Saldo disponível',
-                    style: AppTypography.itemTitle.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (institutionColorHex != null &&
+                            cardColorHex == null) ...[
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: Color(institutionColorHex!),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                        ],
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.itemTitle.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: fgColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: onToggleVisibility,
                     behavior: HitTestBehavior.opaque,
                     child: Container(
                       width: 34,
                       height: 34,
-                      decoration: const BoxDecoration(
-                        color: AppColors.accentLimeSoft,
+                      decoration: BoxDecoration(
+                        color: softBg,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
                       child: Icon(
                         isVisible ? LucideIcons.eye : LucideIcons.eyeOff,
                         size: 17,
-                        color: AppColors.inkBlack,
+                        color: fgColor,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   formattedBalance,
-                  style: AppTypography.heroBalance,
+                  style: AppTypography.heroBalance.copyWith(color: fgColor),
                 ),
               ),
               if (showActivityCue) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       LucideIcons.listFilter,
-                      size: 15,
-                      color: AppColors.inkBlack,
+                      size: 14,
+                      color: fgColor,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Toque para ver a atividade recente',
-                      style: AppTypography.button(color: AppColors.inkBlack)
-                          .copyWith(fontSize: 12.5),
+                    Flexible(
+                      child: Text(
+                        'Toque para ver a atividade recente',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.button(color: fgColor)
+                            .copyWith(fontSize: 12),
+                      ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       LucideIcons.arrowRight,
-                      size: 14,
-                      color: AppColors.inkBlack,
+                      size: 13,
+                      color: fgColor,
                     ),
                   ],
                 ),
               ],
               if (chipLabel != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    GestureDetector(
-                      onTap: onChipTap,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: const ShapeDecoration(
-                          color: AppColors.accentLimeSoft,
-                          shape: StadiumBorder(),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (chipIcon != null) ...[
-                              Icon(
-                                chipIcon,
-                                size: 15,
-                                color: AppColors.inkBlack,
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: onChipTap,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: softBg,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (chipIcon != null) ...[
+                                Icon(
+                                  chipIcon,
+                                  size: 15,
+                                  color: fgColor,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  chipLabel!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.button(color: fgColor),
+                                ),
                               ),
-                              const SizedBox(width: 6),
                             ],
-                            Text(
-                              chipLabel!,
-                              style:
-                                  AppTypography.button(color: AppColors.inkBlack),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 10),
                     SizedBox(
-                      width: 64,
-                      height: 44,
+                      width: 60,
+                      height: 42,
                       child: Stack(
                         alignment: Alignment.bottomRight,
                         children: [
@@ -159,26 +212,26 @@ class BalanceHeroCard extends StatelessWidget {
                             left: 4,
                             bottom: 2,
                             child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                color: AppColors.accentLimeSoft,
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: softBg,
                                 shape: BoxShape.circle,
                               ),
                             ),
                           ),
                           Container(
-                            width: 40,
-                            height: 40,
-                            decoration: const BoxDecoration(
-                              color: AppColors.inkBlack,
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: badgeCircleBg,
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               LucideIcons.wallet,
-                              size: 19,
-                              color: AppColors.accentLime,
+                              size: 18,
+                              color: badgeIconColor,
                             ),
                           ),
                         ],

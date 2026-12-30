@@ -42,20 +42,11 @@ class InvestmentFormSheet extends ConsumerStatefulWidget {
 }
 
 class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
-  static const List<String> _assetTypes = [
-    'Tesouro Direto',
-    'CDB / Renda Fixa',
-    'FIIs',
-    'Ações',
-    'Reserva',
-    'Cripto',
-  ];
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
-  late final TextEditingController _typeController;
+  late String _selectedCategoryName;
   late String _selectedInstitution;
-  late int _selectedColorHex;
+  late String _selectedSourceInstitution;
   late DateTime _selectedDate;
   bool _isSaving = false;
 
@@ -68,19 +59,15 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
     _amountController = TextEditingController(
       text: inv != null ? CurrencyFormatter.formatCents(inv.valueCents) : '',
     );
-    _typeController = TextEditingController(
-      text: inv?.type ?? _assetTypes.first,
-    );
+    _selectedCategoryName = inv?.type ?? 'Tesouro Direto';
     _selectedInstitution = inv?.institution ?? '';
-    _selectedColorHex =
-        inv?.colorHex ?? InvestmentsDao.defaultColorHexForType(_typeController.text);
+    _selectedSourceInstitution = inv?.sourceInstitution ?? '';
     _selectedDate = inv?.date ?? DateTime.now();
   }
 
   @override
   void dispose() {
     _amountController.dispose();
-    _typeController.dispose();
     super.dispose();
   }
 
@@ -94,6 +81,104 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
+    }
+  }
+
+  Future<void> _showCreateCategoryDialog(
+    List<InvestmentCategory> existingCategories,
+  ) async {
+    final usedColors = existingCategories.map((c) => c.colorHex).toSet();
+    final freeColors = InvestmentsDao.investmentPaletteHex
+        .where((hex) => !usedColors.contains(hex))
+        .toList();
+
+    if (freeColors.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Todas as cores exclusivas de categorias já estão em uso.'),
+        ),
+      );
+      return;
+    }
+
+    final nameController = TextEditingController();
+    final autoColor = freeColors.first;
+
+    final createdName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            'Nova categoria de investimento',
+            style: AppTypography.sectionTitle,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                style: AppTypography.itemTitle,
+                decoration: const InputDecoration(
+                  hintText: 'Ex.: Previdência, ETF Internacional',
+                ),
+                onSubmitted: (value) {
+                  if (value.trim().isNotEmpty) {
+                    Navigator.of(dialogContext).pop(value.trim());
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'A cor será gerada automaticamente pelo aplicativo.',
+                style: AppTypography.subtitle.copyWith(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('Cancelar', style: AppTypography.sectionLink),
+            ),
+            PillActionButton(
+              label: 'Cadastrar',
+              onPressed: () {
+                final name = nameController.text.trim();
+                if (name.isNotEmpty) {
+                  Navigator.of(dialogContext).pop(name);
+                }
+              },
+            ),
+          ],
+        );
+      },
+    );
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      nameController.dispose,
+    );
+
+    if (createdName != null && createdName.isNotEmpty) {
+      final db = ref.read(appDatabaseProvider);
+      final userCode = await ref.read(activeUserCodeProvider.future);
+      try {
+        await db.investmentsDao.createCategory(
+          userCode: userCode,
+          name: createdName,
+          colorHex: autoColor,
+        );
+        if (mounted) {
+          setState(() => _selectedCategoryName = createdName);
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Não foi possível criar a categoria: $e')),
+          );
+        }
+      }
     }
   }
 
@@ -129,10 +214,19 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
       return;
     }
 
+    if (_selectedSourceInstitution.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecione a instituição de onde saiu o dinheiro.'),
+        ),
+      );
+      return;
+    }
+
     if (_selectedInstitution.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Selecione ou cadastre a corretora ou banco.'),
+          content: Text('Selecione ou cadastre a corretora ou banco de destino.'),
         ),
       );
       return;
@@ -141,24 +235,25 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
     setState(() => _isSaving = true);
     try {
       final db = ref.read(appDatabaseProvider);
+      final userCode = await ref.read(activeUserCodeProvider.future);
       if (_isEditing) {
         await db.investmentsDao.updateInvestment(
           code: widget.existingInvestment!.code,
-          type: _typeController.text,
+          userCode: userCode,
+          type: _selectedCategoryName,
           valueCents: valueCents,
           institution: _selectedInstitution,
+          sourceInstitution: _selectedSourceInstitution,
           date: _selectedDate,
-          colorHex: _selectedColorHex,
         );
       } else {
-        final userCode = await ref.read(activeUserCodeProvider.future);
         await db.investmentsDao.addInvestment(
           userCode: userCode,
-          type: _typeController.text,
+          type: _selectedCategoryName,
           valueCents: valueCents,
           institution: _selectedInstitution,
+          sourceInstitution: _selectedSourceInstitution,
           date: _selectedDate,
-          colorHex: _selectedColorHex,
         );
       }
       if (mounted) {
@@ -179,6 +274,9 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final categoriesAsync = ref.watch(investmentCategoriesProvider);
+    final categories = categoriesAsync.value ?? const <InvestmentCategory>[];
+
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -250,23 +348,29 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                     : null,
               ),
               const SizedBox(height: 18),
-              Text('Classe de ativo', style: AppTypography.subtitle),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Categoria do investimento', style: AppTypography.subtitle),
+                  GestureDetector(
+                    onTap: () => _showCreateCategoryDialog(categories),
+                    child: Text(
+                      '+ Nova categoria',
+                      style: AppTypography.sectionLink,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _assetTypes.map((asset) {
-                  final selected = _typeController.text.trim() == asset;
-                  final chipColor = Color(
-                    InvestmentsDao.defaultColorHexForType(asset),
-                  );
+                children: categories.map((cat) {
+                  final selected = _selectedCategoryName == cat.name;
+                  final chipColor = Color(cat.colorHex);
                   return GestureDetector(
                     onTap: () {
-                      setState(() {
-                        _typeController.text = asset;
-                        _selectedColorHex =
-                            InvestmentsDao.defaultColorHexForType(asset);
-                      });
+                      setState(() => _selectedCategoryName = cat.name);
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -290,7 +394,7 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            asset,
+                            cat.name,
                             style: AppTypography.button(
                               color: selected
                                   ? Colors.white
@@ -303,53 +407,16 @@ class _InvestmentFormSheetState extends ConsumerState<InvestmentFormSheet> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _typeController,
-                textCapitalization: TextCapitalization.words,
-                style: AppTypography.itemTitle,
-                decoration: const InputDecoration(
-                  hintText: 'Ou digite outra categoria',
-                ),
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Informe a classe de ativo.'
-                    : null,
-              ),
               const SizedBox(height: 16),
-              Text('Cor do investimento', style: AppTypography.subtitle),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: InvestmentsDao.investmentPaletteHex.map((hex) {
-                  final isSelected = _selectedColorHex == hex;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedColorHex = hex),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Color(hex),
-                        shape: BoxShape.circle,
-                        border: isSelected
-                            ? Border.all(color: AppColors.inkBlack, width: 3)
-                            : null,
-                      ),
-                      alignment: Alignment.center,
-                      child: isSelected
-                          ? const Icon(
-                              LucideIcons.check,
-                              size: 15,
-                              color: Colors.white,
-                            )
-                          : null,
-                    ),
-                  );
-                }).toList(),
+              InstitutionPicker(
+                label: 'De onde saiu o dinheiro',
+                selectedName: _selectedSourceInstitution,
+                onSelected: (name) =>
+                    setState(() => _selectedSourceInstitution = name),
               ),
               const SizedBox(height: 16),
               InstitutionPicker(
-                label: 'Corretora ou banco do investimento',
+                label: 'Corretora ou banco de destino',
                 selectedName: _selectedInstitution,
                 onSelected: (name) =>
                     setState(() => _selectedInstitution = name),

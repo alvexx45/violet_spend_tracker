@@ -130,7 +130,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     );
     _sourceController = TextEditingController(text: income?.source ?? '');
     _institutionController = TextEditingController(
-      text: income?.institution ?? '',
+      text: income?.institution ?? expense?.institution ?? '',
     );
 
     _selectedDate = expense?.date ?? income?.date ?? DateTime.now();
@@ -288,6 +288,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             creditCardCode: effectiveCardCode,
             categoryCode: resolvedCategoryCode,
             subcategoryCode: resolvedSubcategoryCode,
+            institution: _institutionController.text,
           );
         } else if (_isRecurring && widget.initialRecurring) {
           // Criado diretamente pela tela de Recorrências: não altera saldo até o usuário confirmar
@@ -312,6 +313,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             creditCardCode: effectiveCardCode,
             categoryCode: resolvedCategoryCode,
             subcategoryCode: resolvedSubcategoryCode,
+            institution: _institutionController.text,
           );
           if (_isRecurring) {
             final nextDate = RecurringDao.computeNextMonthDate(
@@ -843,6 +845,15 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     );
                   }).toList(),
                 ),
+                if (_paymentMethod != PaymentMethod.creditCard) ...[
+                  const SizedBox(height: 16),
+                  InstitutionPicker(
+                    label: 'Instituição de pagamento',
+                    selectedName: _institutionController.text,
+                    onSelected: (name) =>
+                        setState(() => _institutionController.text = name),
+                  ),
+                ],
                 if (_paymentMethod == PaymentMethod.creditCard) ...[
                   const SizedBox(height: 18),
                   Row(

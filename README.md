@@ -26,14 +26,17 @@ Offline personal finance app built with Flutter. It stores all records in one po
 
 - Stores every monetary value as `INTEGER` cents in SQLite and formats values to `BRL` only in the UI.
 - Runs an onboarding flow where a new user enters a display name and picks Brazilian financial institutions, with an option to add custom ones at any time.
-- Records, edits, and deletes incomes, expenses, and investments.
-- Organizes expenses into up to 15 categories with subcategories and unique colors. Incomes and investments also use non-overlapping colors.
+- Records, edits, and deletes incomes, expenses, and investments linked to financial institutions. Each institution has a unique color that does not repeat across categories.
+- Shows a slider on the home balance card to switch between overall balance and per-institution balance.
+- Organizes expenses into up to 15 categories with subcategories and unique colors. Incomes and investment categories also use non-overlapping colors. When registering an investment, the color picker appears only when creating a new category.
 - Tracks credit cards with closing day, due day, and total limit. Purchases on `credit_card` go to the current month invoice before the closing day, or to the next month invoice on or after the closing day.
+- Requires both the funding source institution and destination institution when recording an investment.
+- Groups all investments together to compose consolidated statistics and the allocation chart, and adds investment goals with custom flat vector icons.
 - Enforces one invoice per card per month with `UNIQUE(credit_card_code, reference_month, reference_year)`. Paying an invoice sets `paidAt` and frees the committed limit immediately.
 - Computes invoice totals, committed limit, and available balance through reactive Drift SQL queries.
 - Supports recurring incomes and expenses that change the balance only after explicit user confirmation, with in-app and Android local notifications.
-- Shows three charts on the home screen for monthly income versus expenses, expense categories, and credit card limits.
-- Displays recent activity both on the home screen and on a separate screen that keeps the balance card and adds live search plus filters for type, period, category, subcategory, and payment method.
+- Shows three charts on the home screen for monthly income versus expenses, categories (with a slider between expenses and incomes), and credit card limits.
+- Displays recent activity globally both on the home screen and on a separate screen that keeps the balance card and adds live search plus filters for type, period, institution, category, subcategory, and payment method.
 - Navigates between Início, Crédito, and Investimentos with a floating bottom bar or horizontal swipe gestures.
 - Exports a standalone `.db` snapshot with SQLite `VACUUM INTO` and restores backups by closing Drift, replacing the database file, and resetting `appDatabaseProvider`. The UI never displays the active database path.
 - Supports an optional local lock using a SHA-256 hash.
@@ -383,14 +386,18 @@ Aplicativo de controle financeiro pessoal 100% offline feito com Flutter. Todos 
 
 - Armazena todo valor monetário como `INTEGER` em centavos no SQLite e formata em `BRL` apenas na interface.
 - Exibe um fluxo inicial para informar o nome de exibição e escolher instituições financeiras do Brasil, com opção de cadastrar outras a qualquer momento.
-- Permite cadastrar, editar e excluir receitas, despesas e investimentos.
-- Organiza despesas em até 15 categorias com subcategorias e cores exclusivas. Receitas e investimentos também usam cores que não se repetem.
+- Permite cadastrar, editar e excluir receitas, despesas e investimentos vinculados a instituições financeiras. Cada instituição recebe uma cor exclusiva que não se repete.
+- Exibe um slider no card de saldo disponível da tela inicial para alternar entre o saldo geral e o saldo por instituição.
+- Organiza despesas em até 15 categorias com subcategorias e cores exclusivas. Receitas e categorias de investimento também usam cores que não se repetem. Ao registrar um investimento, a escolha de cor aparece apenas ao cadastrar uma nova categoria.
+- Exige informar a instituição de onde saiu o dinheiro e a instituição de destino ao registrar um investimento.
+- Reúne todos os investimentos juntos para compor as estatísticas e o gráfico por categoria, sem separar aportes individualmente na tela principal de investimentos.
+- Adiciona metas de investimento com ícones planos vetoriais personalizados seguindo o design system do aplicativo.
 - Gerencia cartões de crédito com dia de fechamento, vencimento e limite total. Compras com `credit_card` entram na fatura do mês atual antes do fechamento, e na fatura do mês seguinte a partir do dia de fechamento.
 - Garante uma única fatura por cartão e mês com `UNIQUE(credit_card_code, reference_month, reference_year)`. Ao pagar uma fatura, o app preenche `paidAt` e libera o limite na hora.
 - Calcula total da fatura, limite comprometido e saldo disponível por consultas SQL reativas no Drift.
 - Permite configurar receitas e despesas recorrentes que alteram o saldo apenas após confirmação explícita do usuário, com alertas dentro do app e notificações locais no Android.
-- Mostra três gráficos na tela inicial para receitas e despesas por mês, categorias de despesa e limites dos cartões.
-- Exibe a atividade recente tanto na tela inicial quanto em uma tela dedicada que mantém o card de saldo e inclui pesquisa e filtros por tipo, período, categoria, subcategoria e método de pagamento.
+- Mostra três gráficos na tela inicial para receitas e despesas por mês, categorias (com slider entre despesas e receitas) e limites dos cartões.
+- Exibe a atividade recente global tanto na tela inicial quanto em uma tela dedicada que mantém o card de saldo e inclui pesquisa e filtros por tipo, período, instituição, categoria, subcategoria e método de pagamento.
 - Alterna entre Início, Crédito e Investimentos pela barra inferior flutuante ou deslizando o dedo na horizontal.
 - Exporta um snapshot `.db` autônomo com `VACUUM INTO` no SQLite e restaura backups fechando o Drift, substituindo o arquivo e reiniciando o `appDatabaseProvider`. O caminho do banco ativo nunca aparece na interface.
 - Oferece bloqueio local opcional por hash SHA-256.

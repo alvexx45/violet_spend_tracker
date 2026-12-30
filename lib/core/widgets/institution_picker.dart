@@ -26,51 +26,119 @@ class InstitutionPicker extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
+    final db = ref.read(appDatabaseProvider);
+    final userCode = await ref.read(activeUserCodeProvider.future);
+    final usedColors = await db.institutionsDao.getUsedColorHexes(userCode);
+    final freeColors = InstitutionsDao.institutionPaletteHex
+        .where((hex) => !usedColors.contains(hex))
+        .toList();
+
+    if (!context.mounted) return;
+
     final controller = TextEditingController();
-    final added = await showDialog<String>(
+    var selectedColorHex = freeColors.isNotEmpty
+        ? freeColors.first
+        : InstitutionsDao.institutionPaletteHex.first;
+
+    final added = await showDialog<({String name, int colorHex})>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text('Nova instituição', style: AppTypography.sectionTitle),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            style: AppTypography.itemTitle,
-            decoration: const InputDecoration(
-              hintText: 'Ex.: Banco Safra, Nomad, Rico',
-            ),
-            onSubmitted: (value) {
-              if (value.trim().isNotEmpty) {
-                Navigator.of(dialogContext).pop(value.trim());
-              }
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('Cancelar', style: AppTypography.sectionLink),
-            ),
-            PillActionButton(
-              label: 'Cadastrar',
-              onPressed: () {
-                final text = controller.text.trim();
-                if (text.isNotEmpty) {
-                  Navigator.of(dialogContext).pop(text);
-                }
-              },
-            ),
-          ],
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text('Nova instituição', style: AppTypography.sectionTitle),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: controller,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      style: AppTypography.itemTitle,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex.: Banco Safra, Nomad, Rico',
+                      ),
+                    ),
+                    if (freeColors.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Cor exclusiva da instituição',
+                        style: AppTypography.subtitle,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: freeColors.map((hex) {
+                          final isSelected = selectedColorHex == hex;
+                          return GestureDetector(
+                            onTap: () =>
+                                setDialogState(() => selectedColorHex = hex),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: Color(hex),
+                                shape: BoxShape.circle,
+                                border: isSelected
+                                    ? Border.all(
+                                        color: AppColors.inkBlack,
+                                        width: 3,
+                                      )
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: isSelected
+                                  ? const Icon(
+                                      LucideIcons.check,
+                                      size: 15,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text('Cancelar', style: AppTypography.sectionLink),
+                ),
+                PillActionButton(
+                  label: 'Cadastrar',
+                  onPressed: () {
+                    final text = controller.text.trim();
+                    if (text.isNotEmpty) {
+                      Navigator.of(dialogContext).pop(
+                        (name: text, colorHex: selectedColorHex),
+                      );
+                    }
+                  },
+                ),
+              ],
+            );
+          },
         );
       },
     );
-    controller.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      controller.dispose,
+    );
 
-    if (added != null && added.isNotEmpty) {
-      final db = ref.read(appDatabaseProvider);
-      final userCode = await ref.read(activeUserCodeProvider.future);
-      await db.institutionsDao.addInstitution(userCode: userCode, name: added);
-      onSelected(added);
+    if (added != null && added.name.isNotEmpty) {
+      await db.institutionsDao.addInstitution(
+        userCode: userCode,
+        name: added.name,
+        colorHex: added.colorHex,
+      );
+      onSelected(added.name);
     }
   }
 
@@ -78,6 +146,10 @@ class InstitutionPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final institutionsAsync = ref.watch(userInstitutionsProvider);
     final saved = institutionsAsync.value ?? const [];
+
+    final savedMap = {
+      for (final inst in saved) inst.name.toLowerCase(): inst.colorHex,
+    };
 
     final options = saved.isNotEmpty
         ? saved.map((e) => e.name).toList()
@@ -99,6 +171,7 @@ class InstitutionPicker extends ConsumerWidget {
             ...options.map((name) {
               final isSelected =
                   selectedName.trim().toLowerCase() == name.toLowerCase();
+              final dotHex = savedMap[name.toLowerCase()];
               return GestureDetector(
                 onTap: () => onSelected(name),
                 child: Container(
@@ -112,9 +185,25 @@ class InstitutionPicker extends ConsumerWidget {
                         : AppColors.surfaceNeutral,
                     shape: const StadiumBorder(),
                   ),
-                  child: Text(
-                    name,
-                    style: AppTypography.button(color: AppColors.inkBlack),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (dotHex != null) ...[
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: Color(dotHex),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        name,
+                        style: AppTypography.button(color: AppColors.inkBlack),
+                      ),
+                    ],
                   ),
                 ),
               );

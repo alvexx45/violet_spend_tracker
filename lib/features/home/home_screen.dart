@@ -25,6 +25,7 @@ import '../cards/card_form_sheet.dart';
 import '../investments/investment_form_sheet.dart';
 import '../recurring/recurring_screen.dart';
 import '../transactions/transaction_form_sheet.dart';
+import '../tutorial/tutorial_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -34,7 +35,16 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final PageController _balancePageController = PageController();
+  int _balancePageIndex = 0;
   int _chartTab = 0; // 0 = Mensal, 1 = Categorias, 2 = Crédito
+  int _categoryChartKind = 0; // 0 = Despesas, 1 = Receitas
+
+  @override
+  void dispose() {
+    _balancePageController.dispose();
+    super.dispose();
+  }
 
   Future<void> _openActivityItem(
     BuildContext context,
@@ -263,6 +273,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final userAsync = ref.watch(activeUserProvider);
     final balanceAsync = ref.watch(availableBalanceCentsProvider);
+    final institutionBalances =
+        ref.watch(institutionBalancesProvider).value ?? const [];
     final isBalanceVisible = ref.watch(balanceVisibilityProvider);
     final cardsAsync = ref.watch(cardLimitSummariesProvider);
     final selectedCardCode = ref.watch(selectedCardCodeProvider);
@@ -270,6 +282,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final recentAsync = ref.watch(recentActivitiesProvider);
     final cashFlowAsync = ref.watch(monthlyCashFlowProvider);
     final categorySlicesAsync = ref.watch(currentMonthExpenseBreakdownProvider);
+    final incomeSlicesAsync = ref.watch(currentMonthIncomeBreakdownProvider);
     final pendingInvoices =
         ref.watch(pendingInvoicesProvider).value ?? const [];
     final pendingRecurring =
@@ -337,6 +350,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 CircularIconButton(
+                  icon: LucideIcons.bookOpen,
+                  tooltip: 'Guia de uso',
+                  onTap: () => unawaited(TutorialScreen.open(context)),
+                ),
+                const SizedBox(width: 8),
+                CircularIconButton(
                   icon: LucideIcons.bell,
                   badgeCount: totalAlerts,
                   tooltip: 'Alertas e confirmações',
@@ -351,16 +370,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             const SizedBox(height: AppSpacing.sectionGap),
 
-            // 2. Card de saldo disponível (abre Atividade recente ao tocar)
-            BalanceHeroCard(
-              balanceCents: balanceCents,
+            // 2. Slider do card de saldo disponível (Geral + cada instituição)
+            _BalanceHeroSlider(
+              controller: _balancePageController,
+              currentIndex: _balancePageIndex,
+              onPageChanged: (index) =>
+                  setState(() => _balancePageIndex = index),
+              totalBalanceCents: balanceCents,
+              institutions: institutionBalances,
               isVisible: isBalanceVisible,
-              showActivityCue: true,
               onCardTap: () => unawaited(RecentActivityScreen.open(context)),
               onToggleVisibility: () =>
                   ref.read(balanceVisibilityProvider.notifier).toggle(),
-              chipLabel: 'Recorrências',
-              chipIcon: LucideIcons.repeat,
               onChipTap: () => unawaited(RecurringScreen.open(context)),
             ),
 
@@ -402,8 +423,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _ChartsSectionCard(
               activeTab: _chartTab,
               onTabChanged: (tab) => setState(() => _chartTab = tab),
+              categoryChartKind: _categoryChartKind,
+              onCategoryKindChanged: (kind) =>
+                  setState(() => _categoryChartKind = kind),
               monthlyPoints: cashFlowAsync.value ?? const [],
-              categorySlices: categorySlicesAsync.value ?? const [],
+              expenseCategorySlices: categorySlicesAsync.value ?? const [],
+              incomeCategorySlices: incomeSlicesAsync.value ?? const [],
               cardSummaries: cardSummaries,
               hideAmounts: !isBalanceVisible,
             ),
@@ -577,20 +602,127 @@ class _PendingRecurringBanner extends StatelessWidget {
   }
 }
 
+class _BalanceHeroSlider extends StatelessWidget {
+  const _BalanceHeroSlider({
+    required this.controller,
+    required this.currentIndex,
+    required this.onPageChanged,
+    required this.totalBalanceCents,
+    required this.institutions,
+    required this.isVisible,
+    required this.onCardTap,
+    required this.onToggleVisibility,
+    required this.onChipTap,
+  });
+
+  final PageController controller;
+  final int currentIndex;
+  final ValueChanged<int> onPageChanged;
+  final int totalBalanceCents;
+  final List<InstitutionBalanceSummary> institutions;
+  final bool isVisible;
+  final VoidCallback onCardTap;
+  final VoidCallback onToggleVisibility;
+  final VoidCallback onChipTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pageCount = institutions.length;
+    if (pageCount == 0) {
+      return BalanceHeroCard(
+        title: 'Saldo disponível',
+        balanceCents: totalBalanceCents,
+        isVisible: isVisible,
+        showActivityCue: true,
+        onCardTap: onCardTap,
+        onToggleVisibility: onToggleVisibility,
+        chipLabel: 'Recorrências',
+        chipIcon: LucideIcons.repeat,
+        onChipTap: onChipTap,
+      );
+    }
+
+    final safeIndex = currentIndex >= pageCount ? 0 : currentIndex;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 222,
+          child: PageView.builder(
+            controller: controller,
+            itemCount: pageCount,
+            onPageChanged: onPageChanged,
+            itemBuilder: (context, index) {
+              final inst = institutions[index];
+              return BalanceHeroCard(
+                title: inst.name,
+                cardColorHex: inst.colorHex,
+                balanceCents: inst.balanceCents,
+                isVisible: isVisible,
+                showActivityCue: true,
+                onCardTap: onCardTap,
+                onToggleVisibility: onToggleVisibility,
+                chipLabel: 'Recorrências',
+                chipIcon: LucideIcons.repeat,
+                onChipTap: onChipTap,
+              );
+            },
+          ),
+        ),
+        if (pageCount > 1) ...[
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(pageCount, (index) {
+              final isActive = index == safeIndex;
+              final dotColor = Color(institutions[index].colorHex);
+              return GestureDetector(
+                onTap: () {
+                  controller.animateToPage(
+                    index,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: isActive ? 20 : 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: isActive ? dotColor : const Color(0xFFD8DBE0),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _ChartsSectionCard extends StatelessWidget {
   const _ChartsSectionCard({
     required this.activeTab,
     required this.onTabChanged,
+    required this.categoryChartKind,
+    required this.onCategoryKindChanged,
     required this.monthlyPoints,
-    required this.categorySlices,
+    required this.expenseCategorySlices,
+    required this.incomeCategorySlices,
     required this.cardSummaries,
     required this.hideAmounts,
   });
 
   final int activeTab;
   final ValueChanged<int> onTabChanged;
+  final int categoryChartKind;
+  final ValueChanged<int> onCategoryKindChanged;
   final List<MonthlyCashFlowPoint> monthlyPoints;
-  final List<ExpenseCategorySlice> categorySlices;
+  final List<ExpenseCategorySlice> expenseCategorySlices;
+  final List<ExpenseCategorySlice> incomeCategorySlices;
   final List<CreditCardLimitSummary> cardSummaries;
   final bool hideAmounts;
 
@@ -608,35 +740,39 @@ class _ChartsSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Gráficos', style: AppTypography.sectionTitle),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: const ShapeDecoration(
-                  color: AppColors.background,
-                  shape: StadiumBorder(),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _MiniTab(
-                      label: 'Mensal',
-                      selected: activeTab == 0,
-                      onTap: () => onTabChanged(0),
-                    ),
-                    _MiniTab(
-                      label: 'Categorias',
-                      selected: activeTab == 1,
-                      onTap: () => onTabChanged(1),
-                    ),
-                    _MiniTab(
-                      label: 'Crédito',
-                      selected: activeTab == 2,
-                      onTap: () => onTabChanged(2),
-                    ),
-                  ],
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const ShapeDecoration(
+                    color: AppColors.background,
+                    shape: StadiumBorder(),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _MiniTab(
+                        label: 'Mensal',
+                        selected: activeTab == 0,
+                        onTap: () => onTabChanged(0),
+                      ),
+                      _MiniTab(
+                        label: 'Categorias',
+                        selected: activeTab == 1,
+                        onTap: () => onTabChanged(1),
+                      ),
+                      _MiniTab(
+                        label: 'Crédito',
+                        selected: activeTab == 2,
+                        onTap: () => onTabChanged(2),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -768,74 +904,102 @@ class _ChartsSectionCard extends StatelessWidget {
   }
 
   Widget _buildCategoryPieChart() {
-    if (categorySlices.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        child: Text(
-          'Nenhuma despesa registrada neste mês para exibir por categoria.',
-          textAlign: TextAlign.center,
-          style: AppTypography.subtitle,
-        ),
-      );
-    }
+    final isExpense = categoryChartKind == 0;
+    final slices = isExpense ? expenseCategorySlices : incomeCategorySlices;
 
     return Column(
       children: [
-        SizedBox(
-          height: 155,
-          child: PieChart(
-            PieChartData(
-              sectionsSpace: 3,
-              centerSpaceRadius: 42,
-              sections: categorySlices.map((slice) {
-                return PieChartSectionData(
-                  value: slice.totalCents.toDouble(),
-                  color: Color(slice.colorHex),
-                  radius: 26,
-                  showTitle: false,
-                );
-              }).toList(),
-            ),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: const ShapeDecoration(
+            color: AppColors.background,
+            shape: StadiumBorder(),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _MiniTab(
+                label: 'Despesas',
+                selected: isExpense,
+                onTap: () => onCategoryKindChanged(0),
+              ),
+              _MiniTab(
+                label: 'Receitas',
+                selected: !isExpense,
+                onTap: () => onCategoryKindChanged(1),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
-        ...categorySlices.take(5).map((slice) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
+        if (slices.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Text(
+              isExpense
+                  ? 'Nenhuma despesa registrada neste mês para exibir por categoria.'
+                  : 'Nenhuma receita registrada neste mês para exibir por categoria.',
+              textAlign: TextAlign.center,
+              style: AppTypography.subtitle,
+            ),
+          )
+        else ...[
+          SizedBox(
+            height: 155,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 3,
+                centerSpaceRadius: 42,
+                sections: slices.map((slice) {
+                  return PieChartSectionData(
+                    value: slice.totalCents.toDouble(),
                     color: Color(slice.colorHex),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    slice.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.subtitle.copyWith(
-                      color: AppColors.inkBlack,
+                    radius: 26,
+                    showTitle: false,
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...slices.take(5).map((slice) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Color(slice.colorHex),
+                      shape: BoxShape.circle,
                     ),
                   ),
-                ),
-                Text(
-                  hideAmounts
-                      ? 'R\$ ••••'
-                      : '${CurrencyFormatter.formatCents(slice.totalCents)} (${slice.percentage.round()}%)',
-                  style: AppTypography.subtitleTabular.copyWith(
-                    color: AppColors.inkBlack,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      slice.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.subtitle.copyWith(
+                        color: AppColors.inkBlack,
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
-        }),
+                  Text(
+                    hideAmounts
+                        ? 'R\$ ••••'
+                        : '${CurrencyFormatter.formatCents(slice.totalCents)} (${slice.percentage.round()}%)',
+                    style: AppTypography.subtitleTabular.copyWith(
+                      color: AppColors.inkBlack,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ],
     );
   }
@@ -1154,20 +1318,30 @@ class _CreditLimitHighlightCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        hideAmounts
-                            ? 'R\$ •••• de R\$ ••••'
-                            : '${CurrencyFormatter.formatCents(summary!.committedCents)} de ${CurrencyFormatter.formatCents(summary!.limitCents)}',
-                        style: AppTypography.subtitleTabular.copyWith(
-                          color: AppColors.inkBlack,
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: Text(
+                          hideAmounts
+                              ? 'R\$ •••• de R\$ ••••'
+                              : '${CurrencyFormatter.formatCents(summary!.committedCents)} de ${CurrencyFormatter.formatCents(summary!.limitCents)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.subtitleTabular.copyWith(
+                            color: AppColors.inkBlack,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      Text(
-                        hideAmounts
-                            ? 'Livre: R\$ ••••'
-                            : 'Livre: ${CurrencyFormatter.formatCents(summary!.availableCents)}',
-                        style: AppTypography.subtitleTabular,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          hideAmounts
+                              ? 'Livre: R\$ ••••'
+                              : 'Livre: ${CurrencyFormatter.formatCents(summary!.availableCents)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: AppTypography.subtitleTabular,
+                        ),
                       ),
                     ],
                   ),

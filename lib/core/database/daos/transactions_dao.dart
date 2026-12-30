@@ -18,6 +18,7 @@ part 'transactions_dao.drift.dart';
     Investments,
     ExpenseCategories,
     ExpenseSubcategories,
+    FinancialInstitutions,
   ],
 )
 class TransactionsDao extends DatabaseAccessor<AppDatabase>
@@ -55,6 +56,69 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
 
   Future<int> getAvailableBalanceCents(int userCode) {
     return watchAvailableBalanceCents(userCode).first;
+  }
+
+  /// Saldo disponível separado por cada instituição financeira cadastrada.
+  Stream<List<InstitutionBalanceSummary>> watchInstitutionBalances(int userCode) {
+    const sql = '''
+      SELECT
+        fi.code,
+        fi.name,
+        fi.color_hex,
+        COALESCE((
+          SELECT SUM(value_cents)
+          FROM incomes
+          WHERE user_code = fi.user_code AND LOWER(TRIM(institution)) = LOWER(TRIM(fi.name))
+        ), 0)
+        - COALESCE((
+          SELECT SUM(value_cents)
+          FROM expenses
+          WHERE user_code = fi.user_code
+            AND invoice_code IS NULL
+            AND LOWER(TRIM(institution)) = LOWER(TRIM(fi.name))
+        ), 0)
+        - COALESCE((
+          SELECT SUM(e.value_cents)
+          FROM expenses e
+          INNER JOIN invoices inv ON inv.code = e.invoice_code
+          INNER JOIN credit_cards c ON c.code = inv.credit_card_code
+          WHERE e.user_code = fi.user_code
+            AND inv.status = 'paid'
+            AND LOWER(TRIM(c.institution)) = LOWER(TRIM(fi.name))
+        ), 0)
+        - COALESCE((
+          SELECT SUM(value_cents)
+          FROM investments
+          WHERE user_code = fi.user_code
+            AND LOWER(TRIM(COALESCE(NULLIF(source_institution, ''), institution))) = LOWER(TRIM(fi.name))
+        ), 0)
+        AS balance_cents
+      FROM financial_institutions fi
+      WHERE fi.user_code = ?
+      ORDER BY fi.name COLLATE NOCASE ASC
+    ''';
+
+    return customSelect(
+      sql,
+      variables: [Variable.withInt(userCode)],
+      readsFrom: {
+        financialInstitutions,
+        incomes,
+        expenses,
+        invoices,
+        creditCards,
+        investments,
+      },
+    ).watch().map((rows) {
+      return rows.map((row) {
+        return InstitutionBalanceSummary(
+          code: row.read<int>('code'),
+          name: row.read<String>('name'),
+          colorHex: row.read<int>('color_hex'),
+          balanceCents: row.read<int>('balance_cents'),
+        );
+      }).toList();
+    });
   }
 
   Future<int> addIncome({
@@ -124,6 +188,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     int? creditCardCode,
     int? categoryCode,
     int? subcategoryCode,
+    String institution = '',
   }) {
     _assertPositiveCents(valueCents);
 
@@ -132,6 +197,12 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         date: date,
         paymentMethod: paymentMethod,
         creditCardCode: creditCardCode,
+      );
+
+      final resolvedInstitution = await _resolveExpenseInstitution(
+        paymentMethod: paymentMethod,
+        creditCardCode: creditCardCode,
+        fallback: institution,
       );
 
       return into(expenses).insert(
@@ -144,6 +215,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
           invoiceCode: Value(resolvedInvoiceCode),
           categoryCode: Value(categoryCode),
           subcategoryCode: Value(subcategoryCode),
+          institution: Value(resolvedInstitution),
         ),
       );
     });
@@ -158,6 +230,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     int? creditCardCode,
     int? categoryCode,
     int? subcategoryCode,
+    String institution = '',
   }) async {
     _assertPositiveCents(valueCents);
 
@@ -166,6 +239,12 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         date: date,
         paymentMethod: paymentMethod,
         creditCardCode: creditCardCode,
+      );
+
+      final resolvedInstitution = await _resolveExpenseInstitution(
+        paymentMethod: paymentMethod,
+        creditCardCode: creditCardCode,
+        fallback: institution,
       );
 
       await (update(expenses)..where((tbl) => tbl.code.equals(code))).write(
@@ -177,9 +256,26 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
           invoiceCode: Value(resolvedInvoiceCode),
           categoryCode: Value(categoryCode),
           subcategoryCode: Value(subcategoryCode),
+          institution: Value(resolvedInstitution),
         ),
       );
     });
+  }
+
+  Future<String> _resolveExpenseInstitution({
+    required PaymentMethod paymentMethod,
+    required int? creditCardCode,
+    required String fallback,
+  }) async {
+    if (paymentMethod == PaymentMethod.creditCard && creditCardCode != null) {
+      final card = await (select(creditCards)
+            ..where((tbl) => tbl.code.equals(creditCardCode)))
+          .getSingleOrNull();
+      if (card != null && card.institution.trim().isNotEmpty) {
+        return card.institution.trim();
+      }
+    }
+    return fallback.trim();
   }
 
   Future<int> deleteExpense(int code) {
@@ -218,7 +314,8 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         NULL AS invoice_code,
         NULL AS category_code,
         NULL AS subcategory_code,
-        color_hex AS category_color_hex
+        color_hex AS category_color_hex,
+        institution AS institution
       FROM incomes
       WHERE user_code = ?
 
@@ -235,9 +332,12 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         e.invoice_code,
         e.category_code,
         e.subcategory_code,
-        c.color_hex AS category_color_hex
+        c.color_hex AS category_color_hex,
+        COALESCE(NULLIF(e.institution, ''), card.institution, '') AS institution
       FROM expenses e
       LEFT JOIN expense_categories c ON c.code = e.category_code
+      LEFT JOIN invoices inv ON inv.code = e.invoice_code
+      LEFT JOIN credit_cards card ON card.code = inv.credit_card_code
       WHERE e.user_code = ?
 
       UNION ALL
@@ -246,14 +346,19 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         'investment' AS kind,
         code AS entity_code,
         'Aporte • ' || type AS title,
-        institution AS subtitle,
+        CASE
+          WHEN source_institution != '' AND source_institution != institution
+            THEN source_institution || ' → ' || institution
+          ELSE institution
+        END AS subtitle,
         value_cents,
         date,
         NULL AS payment_method,
         NULL AS invoice_code,
         NULL AS category_code,
         NULL AS subcategory_code,
-        color_hex AS category_color_hex
+        color_hex AS category_color_hex,
+        institution AS institution
       FROM investments
       WHERE user_code = ?
 
@@ -267,7 +372,14 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         Variable.withInt(userCode),
         Variable.withInt(userCode),
       ],
-      readsFrom: {incomes, expenses, investments, expenseCategories},
+      readsFrom: {
+        incomes,
+        expenses,
+        investments,
+        expenseCategories,
+        invoices,
+        creditCards,
+      },
     ).watch().map((rows) {
       final mapped = rows.map((row) {
         final rawKind = row.read<String>('kind');
@@ -281,8 +393,11 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
           _ => ActivityKind.expense,
         };
 
+        final rawInstitution = row.readNullable<String>('institution') ?? '';
         final subtitle = kind == ActivityKind.expense && method != null
-            ? method.label
+            ? (rawInstitution.isNotEmpty
+                ? '${method.label} • $rawInstitution'
+                : method.label)
             : row.read<String>('subtitle');
 
         return RecentActivityItem(
@@ -297,6 +412,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
           categoryCode: row.readNullable<int>('category_code'),
           subcategoryCode: row.readNullable<int>('subcategory_code'),
           categoryColorHex: row.readNullable<int>('category_color_hex'),
+          institution: rawInstitution.isEmpty ? null : rawInstitution,
         );
       }).toList();
 
@@ -397,6 +513,64 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
 
         final current = totals[cleanName];
         totals[cleanName] = (
+          cents: (current?.cents ?? 0) + cents,
+          colorHex: current?.colorHex ?? colorHex,
+        );
+      }
+
+      if (grandTotal <= 0) {
+        return const <ExpenseCategorySlice>[];
+      }
+
+      final slices = totals.entries.map((entry) {
+        return ExpenseCategorySlice(
+          name: entry.key,
+          colorHex: entry.value.colorHex,
+          totalCents: entry.value.cents,
+          percentage: (entry.value.cents * 100.0) / grandTotal,
+        );
+      }).toList()
+        ..sort((a, b) => b.totalCents.compareTo(a.totalCents));
+
+      return slices;
+    });
+  }
+
+  /// Distribuição de receitas por tipo no mês/ano especificado.
+  Stream<List<ExpenseCategorySlice>> watchIncomeBreakdownByCategory(
+    int userCode, {
+    required int month,
+    required int year,
+  }) {
+    const sql = '''
+      SELECT
+        type AS category_name,
+        color_hex AS color_hex,
+        value_cents AS value_cents,
+        date AS date
+      FROM incomes
+      WHERE user_code = ?
+    ''';
+
+    return customSelect(
+      sql,
+      variables: [Variable.withInt(userCode)],
+      readsFrom: {incomes},
+    ).watch().map((rows) {
+      final totals = <String, ({int cents, int colorHex})>{};
+      var grandTotal = 0;
+
+      for (final row in rows) {
+        final dt = row.read<DateTime>('date');
+        if (dt.month != month || dt.year != year) continue;
+
+        final name = row.read<String>('category_name').trim();
+        final colorHex = row.read<int>('color_hex');
+        final cents = row.read<int>('value_cents');
+        grandTotal += cents;
+
+        final current = totals[name];
+        totals[name] = (
           cents: (current?.cents ?? 0) + cents,
           colorHex: current?.colorHex ?? colorHex,
         );

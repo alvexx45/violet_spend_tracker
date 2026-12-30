@@ -150,6 +150,7 @@ class RecentActivityItem {
     this.categoryCode,
     this.subcategoryCode,
     this.categoryColorHex,
+    this.institution,
   });
 
   final ActivityKind kind;
@@ -163,6 +164,7 @@ class RecentActivityItem {
   final int? categoryCode;
   final int? subcategoryCode;
   final int? categoryColorHex;
+  final String? institution;
 
   bool get isEntry => kind == ActivityKind.income;
 
@@ -208,6 +210,21 @@ class ExpenseCategorySlice {
   final int colorHex;
   final int totalCents;
   final double percentage;
+}
+
+/// Saldo disponível calculado para uma instituição financeira específica.
+class InstitutionBalanceSummary {
+  const InstitutionBalanceSummary({
+    required this.code,
+    required this.name,
+    required this.colorHex,
+    required this.balanceCents,
+  });
+
+  final int code;
+  final String name;
+  final int colorHex;
+  final int balanceCents;
 }
 
 /// Agrupamento por categoria de investimento para o gráfico `fl_chart`.

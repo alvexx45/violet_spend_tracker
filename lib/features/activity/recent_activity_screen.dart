@@ -53,6 +53,7 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
   int? _categoryCodeFilter;
   int? _subcategoryCodeFilter;
   PaymentMethod? _paymentMethodFilter;
+  String? _institutionFilter;
 
   @override
   void dispose() {
@@ -66,7 +67,8 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
       _periodPreset != _PeriodPreset.all ||
       _categoryCodeFilter != null ||
       _subcategoryCodeFilter != null ||
-      _paymentMethodFilter != null;
+      _paymentMethodFilter != null ||
+      _institutionFilter != null;
 
   void _clearFilters() {
     setState(() {
@@ -78,6 +80,7 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
       _categoryCodeFilter = null;
       _subcategoryCodeFilter = null;
       _paymentMethodFilter = null;
+      _institutionFilter = null;
     });
   }
 
@@ -156,6 +159,13 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
         return false;
       }
 
+      if (_institutionFilter != null) {
+        final itemInst = (item.institution ?? '').trim().toLowerCase();
+        if (itemInst != _institutionFilter!.trim().toLowerCase()) {
+          return false;
+        }
+      }
+
       final itemDay = DateTime(item.date.year, item.date.month, item.date.day);
       switch (_periodPreset) {
         case _PeriodPreset.all:
@@ -211,6 +221,8 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
     final allAsync = ref.watch(allActivitiesProvider);
     final categories =
         ref.watch(expenseCategoriesWithSubsProvider).value ?? const [];
+    final institutions =
+        ref.watch(userInstitutionsProvider).value ?? const [];
 
     CategoryWithSubcategories? selectedCategoryGroup;
     if (_categoryCodeFilter != null) {
@@ -378,6 +390,39 @@ class _RecentActivityScreenState extends ConsumerState<RecentActivityScreen> {
                         }).toList(),
                       ),
                     ),
+
+                    if (institutions.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+
+                      // Filtro por instituição financeira (atividade recente permanece global)
+                      Text('Instituição', style: AppTypography.subtitle),
+                      const SizedBox(height: 6),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _FilterPill(
+                              label: 'Todas',
+                              selected: _institutionFilter == null,
+                              onTap: () =>
+                                  setState(() => _institutionFilter = null),
+                            ),
+                            ...institutions.map((inst) {
+                              final selected = _institutionFilter == inst.name;
+                              return _FilterPill(
+                                label: inst.name,
+                                dotColor: Color(inst.colorHex),
+                                selected: selected,
+                                onTap: () => setState(
+                                  () => _institutionFilter =
+                                      selected ? null : inst.name,
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     if (showExpenseFilters) ...[
                       const SizedBox(height: 12),
