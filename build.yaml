@@ -1,0 +1,26 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        enabled: false
+      drift_dev:analyzer:
+        enabled: true
+        generate_for:
+          - lib/core/database/**.dart
+      drift_dev:not_shared:
+        enabled: true
+        generate_for:
+          - lib/core/database/**.dart
+      riverpod_generator:
+        enabled: true
+        generate_for:
+          - lib/core/database/providers/**.dart
+
+global_options:
+  drift_dev:analyzer:
+    runs_before:
+      - drift_dev:not_shared
+      - riverpod_generator:riverpod_generator
+  drift_dev:not_shared:
+    runs_before:
+      - riverpod_generator:riverpod_generator
