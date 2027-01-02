@@ -130,7 +130,7 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
 
   Future<int> getCategoryCount(int userCode) async {
     final row = await customSelect(
-      'SELECT COUNT(*) AS cnt FROM expense_categories WHERE user_code = ?',
+      'SELECT COUNT(*) AS cnt FROM expense_categories WHERE user_code = ? AND is_collection = 0',
       variables: [Variable.withInt(userCode)],
       readsFrom: {expenseCategories},
     ).getSingle();
@@ -145,8 +145,16 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
   }
 
   Stream<List<CategoryWithSubcategories>> watchCategoriesWithSubcategories(
-    int userCode,
-  ) {
+    int userCode, {
+    bool? onlyCollections,
+    bool? onlyArchived,
+  }) {
+    final collectionFilter = onlyCollections == null
+        ? ''
+        : 'AND c.is_collection = ${onlyCollections ? 1 : 0}';
+    final archivedFilter = onlyArchived == null
+        ? 'AND c.is_archived = 0'
+        : 'AND c.is_archived = ${onlyArchived ? 1 : 0}';
     final query = customSelect(
       '''
       SELECT
@@ -155,12 +163,14 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
         c.name AS c_name,
         c.color_hex AS c_color_hex,
         c.is_default AS c_is_default,
+        c.is_collection AS c_is_collection,
+        c.is_archived AS c_is_archived,
         s.code AS s_code,
         s.name AS s_name
       FROM expense_categories c
       LEFT JOIN expense_subcategories s ON s.category_code = c.code
-      WHERE c.user_code = ?
-      ORDER BY c.is_default DESC, c.name COLLATE NOCASE ASC, s.name COLLATE NOCASE ASC
+      WHERE c.user_code = ? $collectionFilter $archivedFilter
+      ORDER BY c.is_collection ASC, c.is_default DESC, c.name COLLATE NOCASE ASC, s.name COLLATE NOCASE ASC
       ''',
       variables: [Variable.withInt(userCode)],
       readsFrom: {expenseCategories, expenseSubcategories},
@@ -180,6 +190,8 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
             name: row.read<String>('c_name'),
             colorHex: row.read<int>('c_color_hex'),
             isDefault: row.read<bool>('c_is_default'),
+            isCollection: row.read<bool>('c_is_collection'),
+            isArchived: row.read<bool>('c_is_archived'),
           ),
         );
         subsByCategory.putIfAbsent(catCode, () => []);
@@ -202,6 +214,65 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
           subcategories: subsByCategory[entry.key] ?? const [],
         );
       }).toList();
+    });
+  }
+
+  /// Paleta estendida exclusiva para coleções de despesas (não sobrepõe
+  /// despesas padrão, receitas, investimentos nem instituições).
+  static const List<int> collectionPaletteHex = [
+    0xFF00ACC1,
+    0xFF7CB342,
+    0xFFFB8C00,
+    0xFF8E24AA,
+    0xFFE91E63,
+    0xFF3949AB,
+    0xFF00897B,
+    0xFFD84315,
+    0xFF5E35B1,
+    0xFFC0CA33,
+  ];
+
+  Future<int> createCollection({
+    required int userCode,
+    required String name,
+    List<String> initialCategories = const [],
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('O nome da coleção é obrigatório.');
+    }
+
+    final usedColors = await getUsedColorHexes(userCode);
+    final freeColor = collectionPaletteHex
+            .where((hex) => !usedColors.contains(hex))
+            .firstOrNull ??
+        availablePaletteHex
+            .where((hex) => !usedColors.contains(hex))
+            .firstOrNull ??
+        collectionPaletteHex[trimmed.hashCode.abs() % collectionPaletteHex.length];
+
+    return transaction(() async {
+      final collectionCode = await into(expenseCategories).insert(
+        ExpenseCategoriesCompanion.insert(
+          userCode: userCode,
+          name: trimmed,
+          colorHex: freeColor,
+          isDefault: const Value(false),
+          isCollection: const Value(true),
+        ),
+      );
+      for (final rawSub in initialCategories) {
+        final sub = rawSub.trim();
+        if (sub.isEmpty) continue;
+        await into(expenseSubcategories).insert(
+          ExpenseSubcategoriesCompanion.insert(
+            categoryCode: collectionCode,
+            name: sub,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+      return collectionCode;
     });
   }
 
@@ -256,6 +327,20 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
         colorHex: Value(colorHex),
       ),
     );
+  }
+
+  Future<void> setCollectionArchived({
+    required int code,
+    required bool archived,
+  }) async {
+    await (update(expenseCategories)..where((tbl) => tbl.code.equals(code)))
+        .write(ExpenseCategoriesCompanion(isArchived: Value(archived)));
+  }
+
+  Future<bool> isCategoryArchived(int? categoryCode) async {
+    if (categoryCode == null) return false;
+    final cat = await getCategoryByCode(categoryCode);
+    return cat?.isArchived ?? false;
   }
 
   Future<int> deleteCategory(int code) {

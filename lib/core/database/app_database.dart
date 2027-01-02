@@ -6,6 +6,7 @@ import 'daos/categories_dao.dart';
 import 'daos/institutions_dao.dart';
 import 'daos/investments_dao.dart';
 import 'daos/recurring_dao.dart';
+import 'daos/scheduled_dao.dart';
 import 'daos/transactions_dao.dart';
 import 'daos/users_dao.dart';
 import 'enums.dart';
@@ -27,6 +28,7 @@ part 'app_database.drift.dart';
     Invoices,
     Expenses,
     RecurringTransactions,
+    ScheduledTransactions,
   ],
   daos: [
     UsersDao,
@@ -36,6 +38,7 @@ part 'app_database.drift.dart';
     CardsDao,
     InvestmentsDao,
     RecurringDao,
+    ScheduledDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -54,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaultUser;
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -120,9 +123,29 @@ class AppDatabase extends _$AppDatabase {
               'ALTER TABLE credit_cards ADD COLUMN color_hex INTEGER NOT NULL DEFAULT 4286578915;',
             );
           }
+          if (from < 6) {
+            await m.createTable(scheduledTransactions);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_scheduled_user_date ON scheduled_transactions (user_code, executed, scheduled_date);',
+            );
+          }
+          if (from < 7) {
+            await customStatement(
+              'ALTER TABLE expense_categories ADD COLUMN is_collection INTEGER NOT NULL DEFAULT 0 CHECK (is_collection IN (0, 1));',
+            );
+          }
+          if (from < 8) {
+            await customStatement(
+              'ALTER TABLE expense_categories ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1));',
+            );
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
+          await customStatement('PRAGMA cache_size = -2000;');
+          await customStatement('PRAGMA temp_store = MEMORY;');
+          await customStatement('PRAGMA auto_vacuum = INCREMENTAL;');
+          await customStatement('PRAGMA incremental_vacuum(64);');
           if (seedDefaultUser) {
             final user = await usersDao.ensureDefaultUser();
             await categoriesDao.seedDefaultCategoriesIfEmpty(user.code);
@@ -146,6 +169,9 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_recurring_user_due ON recurring_transactions (user_code, next_due_date);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_scheduled_user_date ON scheduled_transactions (user_code, executed, scheduled_date);',
     );
   }
 }

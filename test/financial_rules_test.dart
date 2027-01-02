@@ -352,6 +352,38 @@ void main() {
           await fileDb.transactionsDao.getAvailableBalanceCents(localUser),
           equals(325099),
         );
+
+        // Testa snapshot compactado .db.gz (menor que .db) e restauração transparente
+        final gzFile = await backupService.createCompressedSnapshot(
+          fileDb,
+          destinationDirectory: tempDir,
+          customFileName: 'snapshot_export.db.gz',
+        );
+        expect(gzFile.existsSync(), isTrue);
+        expect(await gzFile.length(), lessThan(await snapshotFile.length()));
+        await backupService.validateBackupFile(gzFile);
+
+        await fileDb.transactionsDao.addExpense(
+          userCode: localUser,
+          type: 'Outro gasto',
+          valueCents: 50000,
+          date: DateTime(2026, 8, 3),
+          paymentMethod: PaymentMethod.cash,
+        );
+        await backupService.restoreFromFile(
+          sourceFile: gzFile,
+          closeActiveDatabase: fileDb.close,
+          targetDatabaseFile: activeDbFile,
+        );
+
+        fileDb = AppDatabase(
+          executor: NativeDatabase(activeDbFile),
+          seedDefaultUser: false,
+        );
+        expect(
+          await fileDb.transactionsDao.getAvailableBalanceCents(localUser),
+          equals(325099),
+        );
         await fileDb.close();
       },
     );
@@ -645,6 +677,272 @@ void main() {
       nextPeriod = await db.cardsDao.getNextUnpaidInvoicePeriod(card1);
       expect(nextPeriod.month, equals(4));
       expect(nextPeriod.year, equals(2026));
+    });
+  });
+
+  group('Parcelamento no cartão e pagamentos/receitas programados', () {
+    test('divide compra em parcelas exatas em centavos sem limite máximo e rejeita < 1',
+        () async {
+      final cardCode = await db.cardsDao.createCreditCard(
+        userCode: userCode,
+        name: 'Cartão Parcelado',
+        institution: 'Nubank',
+        limitCents: 1000000,
+        closingDay: 10,
+        dueDay: 17,
+      );
+
+      // R$ 100,00 em 3x -> 3334 + 3333 + 3333 = 10000 (05/2027, 06/2027, 07/2027)
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Notebook',
+        valueCents: 10000,
+        date: DateTime(2027, 5, 5),
+        paymentMethod: PaymentMethod.creditCard,
+        creditCardCode: cardCode,
+        installments: 3,
+      );
+
+      final invoices3x = await db.cardsDao.getInvoicesForCard(cardCode);
+      expect(invoices3x.length, equals(3));
+
+      final totals = <int>[];
+      for (final inv in invoices3x) {
+        totals.add(await db.cardsDao.getInvoiceTotalCents(inv.code));
+      }
+      expect(totals, equals([3334, 3333, 3333]));
+      expect(totals.reduce((a, b) => a + b), equals(10000));
+
+      // Sem limite máximo: 18x deve funcionar normalmente
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Móvel',
+        valueCents: 180000,
+        date: DateTime(2027, 5, 5),
+        paymentMethod: PaymentMethod.creditCard,
+        creditCardCode: cardCode,
+        installments: 18,
+      );
+      final invoices18x = await db.cardsDao.getInvoicesForCard(cardCode);
+      expect(invoices18x.length, equals(18));
+
+      // Mínimo 1x
+      expect(
+        () => db.transactionsDao.addExpense(
+          userCode: userCode,
+          type: 'Inválido',
+          valueCents: 5000,
+          date: DateTime(2027, 5, 5),
+          paymentMethod: PaymentMethod.creditCard,
+          creditCardCode: cardCode,
+          installments: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('pagamentos e receitas programados só alteram saldo após efetivação',
+        () async {
+      final schedIncome = await db.scheduledDao.createScheduledIncome(
+        userCode: userCode,
+        title: 'Projeto Web',
+        valueCents: 250000,
+        scheduledDate: DateTime(2027, 2, 15),
+        institution: 'Itaú',
+        source: 'Projeto Web',
+        incomeType: 'Extra',
+      );
+      final schedExpense = await db.scheduledDao.createScheduledExpense(
+        userCode: userCode,
+        title: 'Seguro Auto',
+        valueCents: 80000,
+        scheduledDate: DateTime(2027, 2, 20),
+        paymentMethod: PaymentMethod.pix,
+        institution: 'Itaú',
+      );
+
+      // Antes de efetivar, saldo continua 0
+      expect(
+        await db.transactionsDao.getAvailableBalanceCents(userCode),
+        equals(0),
+      );
+      expect(
+        (await db.scheduledDao.watchPending(userCode).first).length,
+        equals(2),
+      );
+
+      await db.scheduledDao.executeScheduled(scheduledCode: schedIncome);
+      expect(
+        await db.transactionsDao.getAvailableBalanceCents(userCode),
+        equals(250000),
+      );
+
+      await db.scheduledDao.executeScheduled(scheduledCode: schedExpense);
+      expect(
+        await db.transactionsDao.getAvailableBalanceCents(userCode),
+        equals(170000),
+      );
+      expect(await db.scheduledDao.watchPending(userCode).first, isEmpty);
+    });
+
+    test('coleções aparecem como categoria global e suas categorias como subcategorias',
+        () async {
+      final collectionCode = await db.categoriesDao.createCollection(
+        userCode: userCode,
+        name: 'Viagem Europa',
+        initialCategories: ['Passagem', 'Hotel'],
+      );
+
+      final allCats = await db.categoriesDao
+          .watchCategoriesWithSubcategories(userCode)
+          .first;
+      final collectionGroup =
+          allCats.firstWhere((g) => g.category.code == collectionCode);
+      expect(collectionGroup.category.isCollection, isTrue);
+      expect(
+        collectionGroup.subcategories.map((s) => s.name).toList(),
+        containsAll(['Passagem', 'Hotel']),
+      );
+
+      final hotelSub = collectionGroup.subcategories
+          .firstWhere((s) => s.name == 'Hotel');
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Viagem Europa • Hotel',
+        valueCents: 120000,
+        date: DateTime(2027, 4, 10),
+        paymentMethod: PaymentMethod.pix,
+        categoryCode: collectionCode,
+        subcategoryCode: hotelSub.code,
+        institution: 'Nubank',
+      );
+
+      final breakdown = await db.transactionsDao
+          .watchCollectionBreakdown(collectionCode)
+          .first;
+      expect(breakdown.length, equals(1));
+      expect(breakdown.first.name, equals('Hotel'));
+      expect(breakdown.first.totalCents, equals(120000));
+    });
+
+    test('coleção suporta atividade global e mensal e bloqueia edição/exclusão quando arquivada',
+        () async {
+      final collectionCode = await db.categoriesDao.createCollection(
+        userCode: userCode,
+        name: 'Reforma Casa',
+        initialCategories: ['Material', 'Mão de obra'],
+      );
+
+      final activeBefore = await db.categoriesDao
+          .watchCategoriesWithSubcategories(
+            userCode,
+            onlyCollections: true,
+            onlyArchived: false,
+          )
+          .first;
+      final group =
+          activeBefore.firstWhere((g) => g.category.code == collectionCode);
+      final materialSub =
+          group.subcategories.firstWhere((s) => s.name == 'Material');
+      final laborSub =
+          group.subcategories.firstWhere((s) => s.name == 'Mão de obra');
+
+      final expMarch = await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Reforma Casa • Material',
+        valueCents: 150000,
+        date: DateTime(2027, 3, 12),
+        paymentMethod: PaymentMethod.pix,
+        categoryCode: collectionCode,
+        subcategoryCode: materialSub.code,
+        institution: 'Itaú',
+      );
+      await db.transactionsDao.addExpense(
+        userCode: userCode,
+        type: 'Reforma Casa • Mão de obra',
+        valueCents: 200000,
+        date: DateTime(2027, 4, 8),
+        paymentMethod: PaymentMethod.pix,
+        categoryCode: collectionCode,
+        subcategoryCode: laborSub.code,
+        institution: 'Itaú',
+      );
+
+      // Global retorna ambas as despesas
+      final globalItems = await db.transactionsDao
+          .watchExpensesForCollection(collectionCode)
+          .first;
+      expect(globalItems.length, equals(2));
+
+      // Mensal (março/2027) retorna apenas a despesa de março
+      final marchItems = await db.transactionsDao
+          .watchExpensesForCollection(collectionCode, month: 3, year: 2027)
+          .first;
+      expect(marchItems.length, equals(1));
+      expect(marchItems.first.valueCents, equals(150000));
+
+      final marchBreakdown = await db.transactionsDao
+          .watchCollectionBreakdown(collectionCode, month: 3, year: 2027)
+          .first;
+      expect(marchBreakdown.length, equals(1));
+      expect(marchBreakdown.first.name, equals('Material'));
+      expect(marchBreakdown.first.totalCents, equals(150000));
+
+      // Arquivar coleção move para lista de arquivadas e torna despesas somente leitura
+      await db.categoriesDao.setCollectionArchived(
+        code: collectionCode,
+        archived: true,
+      );
+
+      final activeAfter = await db.categoriesDao
+          .watchCategoriesWithSubcategories(
+            userCode,
+            onlyCollections: true,
+            onlyArchived: false,
+          )
+          .first;
+      expect(activeAfter.any((g) => g.category.code == collectionCode), isFalse);
+
+      final archivedAfter = await db.categoriesDao
+          .watchCategoriesWithSubcategories(
+            userCode,
+            onlyCollections: true,
+            onlyArchived: true,
+          )
+          .first;
+      expect(
+        archivedAfter.any((g) => g.category.code == collectionCode),
+        isTrue,
+      );
+
+      await expectLater(
+        () => db.transactionsDao.updateExpense(
+          code: expMarch,
+          type: 'Tentativa edição',
+          valueCents: 99900,
+          date: DateTime(2027, 3, 12),
+          paymentMethod: PaymentMethod.pix,
+          categoryCode: collectionCode,
+          subcategoryCode: materialSub.code,
+          institution: 'Itaú',
+        ),
+        throwsStateError,
+      );
+      await expectLater(
+        () => db.transactionsDao.deleteExpense(expMarch),
+        throwsStateError,
+      );
+
+      // Desarquivar restaura permissão de edição
+      await db.categoriesDao.setCollectionArchived(
+        code: collectionCode,
+        archived: false,
+      );
+      await db.transactionsDao.deleteExpense(expMarch);
+      final remaining = await db.transactionsDao
+          .watchExpensesForCollection(collectionCode)
+          .first;
+      expect(remaining.length, equals(1));
     });
   });
 }

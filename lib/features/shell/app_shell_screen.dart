@@ -14,6 +14,7 @@ import '../../core/utils/password_hasher.dart';
 import '../../core/widgets/floating_pill_nav_bar.dart';
 import '../../core/widgets/pill_action_button.dart';
 import '../cards/cards_screen.dart';
+import '../collections/collections_screen.dart';
 import '../home/home_screen.dart';
 import '../investments/investments_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -29,6 +30,7 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
   static const List<Widget> _pages = [
     HomeScreen(),
     CardsScreen(),
+    CollectionsScreen(),
     InvestmentsScreen(),
   ];
 
@@ -171,6 +173,7 @@ class _DesktopSideNav extends StatelessWidget {
     const items = [
       (icon: LucideIcons.house, label: 'Início'),
       (icon: LucideIcons.creditCard, label: 'Crédito'),
+      (icon: LucideIcons.folderKanban, label: 'Coleções'),
       (icon: LucideIcons.trendingUp, label: 'Investimentos'),
     ];
 
@@ -205,11 +208,12 @@ class _DesktopSideNav extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Violet Spend',
-                    maxLines: 1,
+                    'Violet Finance Tracker',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.itemTitle.copyWith(
                       color: AppColors.textOnDark,
+                      fontSize: 13.5,
                     ),
                   ),
                 ),

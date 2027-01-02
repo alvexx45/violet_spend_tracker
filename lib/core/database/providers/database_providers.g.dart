@@ -237,7 +237,7 @@ final class RecentActivitiesProvider
   }
 }
 
-String _$recentActivitiesHash() => r'9c6ff8c77f0b58874126f09303915c9990a69cc0';
+String _$recentActivitiesHash() => r'96928168b6e5d962ff801e1ec177b5a9bfb0695a';
 
 @ProviderFor(allActivities)
 final allActivitiesProvider = AllActivitiesProvider._();
@@ -491,6 +491,253 @@ final class ExpenseCategoriesWithSubsProvider
 String _$expenseCategoriesWithSubsHash() =>
     r'ce1e26333b5d12c76ee2d953d96634daee5c6890';
 
+@ProviderFor(expenseCollections)
+final expenseCollectionsProvider = ExpenseCollectionsProvider._();
+
+final class ExpenseCollectionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<CategoryWithSubcategories>>,
+          List<CategoryWithSubcategories>,
+          Stream<List<CategoryWithSubcategories>>
+        >
+    with
+        $FutureModifier<List<CategoryWithSubcategories>>,
+        $StreamProvider<List<CategoryWithSubcategories>> {
+  ExpenseCollectionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'expenseCollectionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$expenseCollectionsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<CategoryWithSubcategories>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<CategoryWithSubcategories>> create(Ref ref) {
+    return expenseCollections(ref);
+  }
+}
+
+String _$expenseCollectionsHash() =>
+    r'd2485724253ee0ee5bf68266ec3488bf706fcda1';
+
+@ProviderFor(archivedExpenseCollections)
+final archivedExpenseCollectionsProvider =
+    ArchivedExpenseCollectionsProvider._();
+
+final class ArchivedExpenseCollectionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<CategoryWithSubcategories>>,
+          List<CategoryWithSubcategories>,
+          Stream<List<CategoryWithSubcategories>>
+        >
+    with
+        $FutureModifier<List<CategoryWithSubcategories>>,
+        $StreamProvider<List<CategoryWithSubcategories>> {
+  ArchivedExpenseCollectionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'archivedExpenseCollectionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$archivedExpenseCollectionsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<CategoryWithSubcategories>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<CategoryWithSubcategories>> create(Ref ref) {
+    return archivedExpenseCollections(ref);
+  }
+}
+
+String _$archivedExpenseCollectionsHash() =>
+    r'edd2714f03db09b067e4cdd47fa128254c6ab1d6';
+
+@ProviderFor(collectionExpenses)
+final collectionExpensesProvider = CollectionExpensesFamily._();
+
+final class CollectionExpensesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Expense>>,
+          List<Expense>,
+          Stream<List<Expense>>
+        >
+    with $FutureModifier<List<Expense>>, $StreamProvider<List<Expense>> {
+  CollectionExpensesProvider._({
+    required CollectionExpensesFamily super.from,
+    required CollectionFilterQuery super.argument,
+  }) : super(
+         retry: null,
+         name: r'collectionExpensesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$collectionExpensesHash();
+
+  @override
+  String toString() {
+    return r'collectionExpensesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<Expense>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<Expense>> create(Ref ref) {
+    final argument = this.argument as CollectionFilterQuery;
+    return collectionExpenses(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CollectionExpensesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$collectionExpensesHash() =>
+    r'2ff8f381d6604131f2c6975017c03601caa6fc2c';
+
+final class CollectionExpensesFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<List<Expense>>,
+          CollectionFilterQuery
+        > {
+  CollectionExpensesFamily._()
+    : super(
+        retry: null,
+        name: r'collectionExpensesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  CollectionExpensesProvider call(CollectionFilterQuery query) =>
+      CollectionExpensesProvider._(argument: query, from: this);
+
+  @override
+  String toString() => r'collectionExpensesProvider';
+}
+
+@ProviderFor(collectionBreakdown)
+final collectionBreakdownProvider = CollectionBreakdownFamily._();
+
+final class CollectionBreakdownProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ExpenseCategorySlice>>,
+          List<ExpenseCategorySlice>,
+          Stream<List<ExpenseCategorySlice>>
+        >
+    with
+        $FutureModifier<List<ExpenseCategorySlice>>,
+        $StreamProvider<List<ExpenseCategorySlice>> {
+  CollectionBreakdownProvider._({
+    required CollectionBreakdownFamily super.from,
+    required CollectionFilterQuery super.argument,
+  }) : super(
+         retry: null,
+         name: r'collectionBreakdownProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$collectionBreakdownHash();
+
+  @override
+  String toString() {
+    return r'collectionBreakdownProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<ExpenseCategorySlice>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<ExpenseCategorySlice>> create(Ref ref) {
+    final argument = this.argument as CollectionFilterQuery;
+    return collectionBreakdown(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CollectionBreakdownProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$collectionBreakdownHash() =>
+    r'0868203141cae791a65516ea94eea55b77388537';
+
+final class CollectionBreakdownFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<List<ExpenseCategorySlice>>,
+          CollectionFilterQuery
+        > {
+  CollectionBreakdownFamily._()
+    : super(
+        retry: null,
+        name: r'collectionBreakdownProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  CollectionBreakdownProvider call(CollectionFilterQuery query) =>
+      CollectionBreakdownProvider._(argument: query, from: this);
+
+  @override
+  String toString() => r'collectionBreakdownProvider';
+}
+
 @ProviderFor(userInstitutions)
 final userInstitutionsProvider = UserInstitutionsProvider._();
 
@@ -616,6 +863,90 @@ final class PendingRecurringTransactionsProvider
 
 String _$pendingRecurringTransactionsHash() =>
     r'3ab8b9f704a76456e084079ce15d9bb01463c025';
+
+@ProviderFor(scheduledTransactions)
+final scheduledTransactionsProvider = ScheduledTransactionsProvider._();
+
+final class ScheduledTransactionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ScheduledTransaction>>,
+          List<ScheduledTransaction>,
+          Stream<List<ScheduledTransaction>>
+        >
+    with
+        $FutureModifier<List<ScheduledTransaction>>,
+        $StreamProvider<List<ScheduledTransaction>> {
+  ScheduledTransactionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'scheduledTransactionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$scheduledTransactionsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<ScheduledTransaction>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<ScheduledTransaction>> create(Ref ref) {
+    return scheduledTransactions(ref);
+  }
+}
+
+String _$scheduledTransactionsHash() =>
+    r'b746f59009e25fabc19fc2177a5f8cfe8716769a';
+
+@ProviderFor(dueScheduledTransactions)
+final dueScheduledTransactionsProvider = DueScheduledTransactionsProvider._();
+
+final class DueScheduledTransactionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ScheduledTransaction>>,
+          List<ScheduledTransaction>,
+          Stream<List<ScheduledTransaction>>
+        >
+    with
+        $FutureModifier<List<ScheduledTransaction>>,
+        $StreamProvider<List<ScheduledTransaction>> {
+  DueScheduledTransactionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'dueScheduledTransactionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$dueScheduledTransactionsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<ScheduledTransaction>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<ScheduledTransaction>> create(Ref ref) {
+    return dueScheduledTransactions(ref);
+  }
+}
+
+String _$dueScheduledTransactionsHash() =>
+    r'c2901c6d4c1a766e8c352af5864fba5a87cd1afa';
 
 @ProviderFor(cardLimitSummaries)
 final cardLimitSummariesProvider = CardLimitSummariesProvider._();
@@ -1105,7 +1436,7 @@ final class ActiveNavigationTabProvider
 }
 
 String _$activeNavigationTabHash() =>
-    r'1ab7a040e0cdd3b8a63de977705f50394d79f15c';
+    r'6b46476d969bd1b52e2c6554923496dc514c94bb';
 
 abstract class _$ActiveNavigationTab extends $Notifier<int> {
   int build();

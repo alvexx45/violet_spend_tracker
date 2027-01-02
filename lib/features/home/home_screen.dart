@@ -24,6 +24,7 @@ import '../backup/backup_screen.dart';
 import '../cards/card_form_sheet.dart';
 import '../investments/investment_form_sheet.dart';
 import '../recurring/recurring_screen.dart';
+import '../scheduled/scheduled_screen.dart';
 import '../transactions/transaction_form_sheet.dart';
 import '../tutorial/tutorial_screen.dart';
 
@@ -260,6 +261,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       unawaited(RecurringScreen.open(context));
                     },
                   ),
+                  const SizedBox(height: 8),
+                  PillActionButton(
+                    label: 'Pagamentos e receitas programados',
+                    icon: LucideIcons.calendarClock,
+                    backgroundColor: AppColors.surfaceNeutral,
+                    foregroundColor: AppColors.inkBlack,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      unawaited(ScheduledScreen.open(context));
+                    },
+                  ),
                 ],
               ),
             ),
@@ -370,7 +382,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             const SizedBox(height: AppSpacing.sectionGap),
 
-            // 2. Slider do card de saldo disponível (Geral + cada instituição)
+            // 2. Slider do card de saldo disponível (cada instituição)
             _BalanceHeroSlider(
               controller: _balancePageController,
               currentIndex: _balancePageIndex,
@@ -383,6 +395,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onToggleVisibility: () =>
                   ref.read(balanceVisibilityProvider.notifier).toggle(),
               onChipTap: () => unawaited(RecurringScreen.open(context)),
+              onScheduledChipTap: () =>
+                  unawaited(ScheduledScreen.open(context)),
             ),
 
             const SizedBox(height: 16),
@@ -455,7 +469,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               totalInvestedCents: totalInvestedCents,
               hideAmounts: !isBalanceVisible,
               onTap: () =>
-                  ref.read(activeNavigationTabProvider.notifier).setTab(2),
+                  ref.read(activeNavigationTabProvider.notifier).setTab(3),
             ),
 
             const SizedBox(height: AppSpacing.sectionGap),
@@ -613,6 +627,7 @@ class _BalanceHeroSlider extends StatelessWidget {
     required this.onCardTap,
     required this.onToggleVisibility,
     required this.onChipTap,
+    required this.onScheduledChipTap,
   });
 
   final PageController controller;
@@ -624,6 +639,7 @@ class _BalanceHeroSlider extends StatelessWidget {
   final VoidCallback onCardTap;
   final VoidCallback onToggleVisibility;
   final VoidCallback onChipTap;
+  final VoidCallback onScheduledChipTap;
 
   @override
   Widget build(BuildContext context) {
@@ -639,6 +655,9 @@ class _BalanceHeroSlider extends StatelessWidget {
         chipLabel: 'Recorrências',
         chipIcon: LucideIcons.repeat,
         onChipTap: onChipTap,
+        secondaryChipLabel: 'Programados',
+        secondaryChipIcon: LucideIcons.calendarClock,
+        onSecondaryChipTap: onScheduledChipTap,
       );
     }
 
@@ -647,7 +666,7 @@ class _BalanceHeroSlider extends StatelessWidget {
     return Column(
       children: [
         SizedBox(
-          height: 222,
+          height: 238,
           child: PageView.builder(
             controller: controller,
             itemCount: pageCount,
@@ -665,6 +684,9 @@ class _BalanceHeroSlider extends StatelessWidget {
                 chipLabel: 'Recorrências',
                 chipIcon: LucideIcons.repeat,
                 onChipTap: onChipTap,
+                secondaryChipLabel: 'Programados',
+                secondaryChipIcon: LucideIcons.calendarClock,
+                onSecondaryChipTap: onScheduledChipTap,
               );
             },
           ),
@@ -673,29 +695,55 @@ class _BalanceHeroSlider extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(pageCount, (index) {
-              final isActive = index == safeIndex;
-              final dotColor = Color(institutions[index].colorHex);
-              return GestureDetector(
-                onTap: () {
-                  controller.animateToPage(
-                    index,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                  );
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: isActive ? 20 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: isActive ? dotColor : const Color(0xFFD8DBE0),
-                    borderRadius: BorderRadius.circular(99),
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: safeIndex > 0
+                    ? () => controller.animateToPage(
+                          safeIndex - 1,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                        )
+                    : null,
+                icon: const Icon(LucideIcons.chevronLeft),
+              ),
+              ...List.generate(pageCount, (index) {
+                final isActive = index == safeIndex;
+                final dotColor = Color(institutions[index].colorHex);
+                return GestureDetector(
+                  onTap: () {
+                    controller.animateToPage(
+                      index,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                    );
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 20 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: isActive ? dotColor : const Color(0xFFD8DBE0),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: safeIndex < pageCount - 1
+                    ? () => controller.animateToPage(
+                          safeIndex + 1,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                        )
+                    : null,
+                icon: const Icon(LucideIcons.chevronRight),
+              ),
+            ],
           ),
         ],
       ],

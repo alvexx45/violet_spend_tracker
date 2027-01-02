@@ -32,6 +32,13 @@ class ExpenseCategories extends Table {
 
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
 
+  /// Quando `true`, esta categoria representa uma Coleção de despesas,
+  /// e suas subcategorias representam as categorias exclusivas da coleção.
+  BoolColumn get isCollection => boolean().withDefault(const Constant(false))();
+
+  /// Quando `true`, a coleção está arquivada e suas despesas ficam somente leitura.
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
         {userCode, name},
@@ -273,6 +280,53 @@ class RecurringTransactions extends Table {
 
   // Campos opcionais para receita recorrente
   TextColumn get institution => text().nullable()();
+
+  TextColumn get source => text().nullable()();
+
+  TextColumn get incomeType => text().nullable()();
+}
+
+@DataClassName('ScheduledTransaction')
+class ScheduledTransactions extends Table {
+  IntColumn get code => integer().autoIncrement()();
+
+  IntColumn get userCode =>
+      integer().references(Users, #code, onDelete: KeyAction.cascade)();
+
+  /// Reutiliza `RecurringKind` (`expense` ou `income`).
+  TextColumn get kind => text().map(const RecurringKindConverter())();
+
+  TextColumn get title => text()();
+
+  /// Valor programado em centavos; só altera saldo após efetivação.
+  IntColumn get valueCents => integer()();
+
+  DateTimeColumn get scheduledDate => dateTime()();
+
+  BoolColumn get executed => boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get executedAt => dateTime().nullable()();
+
+  // Campos opcionais para pagamento programado
+  IntColumn get categoryCode => integer()
+      .nullable()
+      .references(ExpenseCategories, #code, onDelete: KeyAction.setNull)();
+
+  IntColumn get subcategoryCode => integer()
+      .nullable()
+      .references(ExpenseSubcategories, #code, onDelete: KeyAction.setNull)();
+
+  TextColumn get paymentMethod =>
+      text().nullable().map(const PaymentMethodConverter())();
+
+  IntColumn get creditCardCode => integer()
+      .nullable()
+      .references(CreditCards, #code, onDelete: KeyAction.setNull)();
+
+  IntColumn get installments => integer().withDefault(const Constant(1))();
+
+  // Campos de instituição e receita programada
+  TextColumn get institution => text().withDefault(const Constant(''))();
 
   TextColumn get source => text().nullable()();
 

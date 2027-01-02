@@ -23,6 +23,9 @@ class BalanceHeroCard extends StatelessWidget {
     this.onChipTap,
     this.chipLabel,
     this.chipIcon,
+    this.onSecondaryChipTap,
+    this.secondaryChipLabel,
+    this.secondaryChipIcon,
     this.showActivityCue = false,
   });
 
@@ -36,6 +39,9 @@ class BalanceHeroCard extends StatelessWidget {
   final VoidCallback? onChipTap;
   final String? chipLabel;
   final IconData? chipIcon;
+  final VoidCallback? onSecondaryChipTap;
+  final String? secondaryChipLabel;
+  final IconData? secondaryChipIcon;
   final bool showActivityCue;
 
   @override
@@ -165,46 +171,86 @@ class BalanceHeroCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Flexible(
-                      child: GestureDetector(
-                        onTap: onChipTap,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          GestureDetector(
+                            onTap: onChipTap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: ShapeDecoration(
+                                color: softBg,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (chipIcon != null) ...[
+                                    Icon(
+                                      chipIcon,
+                                      size: 14,
+                                      color: fgColor,
+                                    ),
+                                    const SizedBox(width: 5),
+                                  ],
+                                  Text(
+                                    chipLabel!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.button(color: fgColor)
+                                        .copyWith(fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          decoration: ShapeDecoration(
-                            color: softBg,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (chipIcon != null) ...[
-                                Icon(
-                                  chipIcon,
-                                  size: 15,
-                                  color: fgColor,
+                          if (secondaryChipLabel != null)
+                            GestureDetector(
+                              onTap: onSecondaryChipTap,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
                                 ),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  chipLabel!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.button(color: fgColor),
+                                decoration: ShapeDecoration(
+                                  color: softBg,
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (secondaryChipIcon != null) ...[
+                                      Icon(
+                                        secondaryChipIcon,
+                                        size: 14,
+                                        color: fgColor,
+                                      ),
+                                      const SizedBox(width: 5),
+                                    ],
+                                    Text(
+                                      secondaryChipLabel!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          AppTypography.button(color: fgColor)
+                                              .copyWith(fontSize: 12),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     SizedBox(
-                      width: 60,
-                      height: 42,
+                      width: 54,
+                      height: 40,
                       child: Stack(
                         alignment: Alignment.bottomRight,
                         children: [
@@ -212,8 +258,8 @@ class BalanceHeroCard extends StatelessWidget {
                             left: 4,
                             bottom: 2,
                             child: Container(
-                              width: 34,
-                              height: 34,
+                              width: 32,
+                              height: 32,
                               decoration: BoxDecoration(
                                 color: softBg,
                                 shape: BoxShape.circle,
@@ -221,8 +267,8 @@ class BalanceHeroCard extends StatelessWidget {
                             ),
                           ),
                           Container(
-                            width: 38,
-                            height: 38,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: badgeCircleBg,
                               shape: BoxShape.circle,
@@ -230,7 +276,7 @@ class BalanceHeroCard extends StatelessWidget {
                             alignment: Alignment.center,
                             child: Icon(
                               LucideIcons.wallet,
-                              size: 18,
+                              size: 17,
                               color: badgeIconColor,
                             ),
                           ),

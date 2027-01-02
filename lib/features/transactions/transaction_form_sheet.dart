@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -35,7 +36,11 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
     this.existingIncome,
     this.initialCardCode,
     this.initialPaymentMethod,
+    this.initialCategoryCode,
+    this.lockToCollection = false,
+    this.readOnly = false,
     this.initialRecurring = false,
+    this.initialScheduled = false,
   });
 
   final TransactionMode mode;
@@ -43,14 +48,22 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
   final Income? existingIncome;
   final int? initialCardCode;
   final PaymentMethod? initialPaymentMethod;
+  final int? initialCategoryCode;
+  final bool lockToCollection;
+  final bool readOnly;
   final bool initialRecurring;
+  final bool initialScheduled;
 
   static Future<void> showExpense(
     BuildContext context, {
     Expense? existingExpense,
     int? initialCardCode,
     PaymentMethod? initialPaymentMethod,
+    int? initialCategoryCode,
+    bool lockToCollection = false,
+    bool readOnly = false,
     bool initialRecurring = false,
+    bool initialScheduled = false,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -61,7 +74,11 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
         existingExpense: existingExpense,
         initialCardCode: initialCardCode,
         initialPaymentMethod: initialPaymentMethod,
+        initialCategoryCode: initialCategoryCode,
+        lockToCollection: lockToCollection,
+        readOnly: readOnly,
         initialRecurring: initialRecurring,
+        initialScheduled: initialScheduled,
       ),
     );
   }
@@ -70,6 +87,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     Income? existingIncome,
     bool initialRecurring = false,
+    bool initialScheduled = false,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -79,6 +97,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
         mode: TransactionMode.income,
         existingIncome: existingIncome,
         initialRecurring: initialRecurring,
+        initialScheduled: initialScheduled,
       ),
     );
   }
@@ -102,6 +121,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   late final TextEditingController _typeController;
   late final TextEditingController _sourceController;
   late final TextEditingController _institutionController;
+  late final TextEditingController _installmentsController;
 
   late DateTime _selectedDate;
   late PaymentMethod _paymentMethod;
@@ -109,11 +129,14 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   int? _selectedCategoryCode;
   int? _selectedSubcategoryCode;
   bool _isRecurring = false;
+  bool _isScheduled = false;
   bool _isSaving = false;
+  bool _isArchivedCollection = false;
 
   bool get _isExpense => widget.mode == TransactionMode.expense;
   bool get _isEditing =>
       widget.existingExpense != null || widget.existingIncome != null;
+  bool get _isReadOnly => widget.readOnly || _isArchivedCollection;
 
   @override
   void initState() {
@@ -132,15 +155,30 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _institutionController = TextEditingController(
       text: income?.institution ?? expense?.institution ?? '',
     );
+    _installmentsController = TextEditingController(text: '1');
 
     _selectedDate = expense?.date ?? income?.date ?? DateTime.now();
     _paymentMethod = expense?.paymentMethod ??
         widget.initialPaymentMethod ??
         PaymentMethod.pix;
     _selectedCardCode = widget.initialCardCode;
-    _selectedCategoryCode = expense?.categoryCode;
+    _selectedCategoryCode = expense?.categoryCode ?? widget.initialCategoryCode;
     _selectedSubcategoryCode = expense?.subcategoryCode;
     _isRecurring = widget.initialRecurring && !_isEditing;
+    _isScheduled = widget.initialScheduled && !_isEditing && !_isRecurring;
+
+    if (expense != null && expense.categoryCode != null) {
+      unawaited(
+        Future.microtask(() async {
+          final db = ref.read(appDatabaseProvider);
+          final archived = await db.categoriesDao
+              .isCategoryArchived(expense.categoryCode);
+          if (mounted && archived) {
+            setState(() => _isArchivedCollection = true);
+          }
+        }),
+      );
+    }
 
     if (expense != null && expense.invoiceCode != null) {
       unawaited(
@@ -162,7 +200,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _typeController.dispose();
     _sourceController.dispose();
     _institutionController.dispose();
+    _installmentsController.dispose();
     super.dispose();
+  }
+
+  int get _parsedInstallments {
+    final parsed = int.tryParse(_installmentsController.text.trim()) ?? 1;
+    return parsed < 1 ? 1 : parsed;
   }
 
   Future<void> _pickDate() async {
@@ -277,6 +321,11 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       final db = ref.read(appDatabaseProvider);
       final userCode = await ref.read(activeUserCodeProvider.future);
 
+      final resolvedInstallments =
+          (_isExpense && _paymentMethod == PaymentMethod.creditCard)
+              ? _parsedInstallments
+              : 1;
+
       if (_isExpense) {
         if (widget.existingExpense != null) {
           await db.transactionsDao.updateExpense(
@@ -288,6 +337,19 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             creditCardCode: effectiveCardCode,
             categoryCode: resolvedCategoryCode,
             subcategoryCode: resolvedSubcategoryCode,
+            institution: _institutionController.text,
+          );
+        } else if (_isScheduled) {
+          await db.scheduledDao.createScheduledExpense(
+            userCode: userCode,
+            title: resolvedExpenseLabel,
+            valueCents: valueCents,
+            scheduledDate: _selectedDate,
+            paymentMethod: _paymentMethod,
+            categoryCode: resolvedCategoryCode,
+            subcategoryCode: resolvedSubcategoryCode,
+            creditCardCode: effectiveCardCode,
+            installments: resolvedInstallments,
             institution: _institutionController.text,
           );
         } else if (_isRecurring && widget.initialRecurring) {
@@ -314,6 +376,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             categoryCode: resolvedCategoryCode,
             subcategoryCode: resolvedSubcategoryCode,
             institution: _institutionController.text,
+            installments: resolvedInstallments,
           );
           if (_isRecurring) {
             final nextDate = RecurringDao.computeNextMonthDate(
@@ -342,6 +405,16 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             date: _selectedDate,
             source: _sourceController.text,
             type: _typeController.text,
+          );
+        } else if (_isScheduled) {
+          await db.scheduledDao.createScheduledIncome(
+            userCode: userCode,
+            title: _sourceController.text.trim(),
+            valueCents: valueCents,
+            scheduledDate: _selectedDate,
+            institution: _institutionController.text.trim(),
+            source: _sourceController.text.trim(),
+            incomeType: _typeController.text.trim(),
           );
         } else if (_isRecurring && widget.initialRecurring) {
           await db.recurringDao.createRecurringIncome(
@@ -416,13 +489,33 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     final categoriesAsync = ref.watch(expenseCategoriesWithSubsProvider);
     final categories =
         categoriesAsync.value ?? const <CategoryWithSubcategories>[];
+    final archivedCollections = _isReadOnly
+        ? (ref.watch(archivedExpenseCollectionsProvider).value ??
+            const <CategoryWithSubcategories>[])
+        : const <CategoryWithSubcategories>[];
 
     CategoryWithSubcategories? activeCategoryGroup;
-    if (_isExpense && categories.isNotEmpty) {
-      activeCategoryGroup = categories.firstWhere(
-        (g) => g.category.code == _selectedCategoryCode,
-        orElse: () => categories.first,
-      );
+    if (_isExpense) {
+      for (final g in categories) {
+        if (g.category.code == _selectedCategoryCode) {
+          activeCategoryGroup = g;
+          break;
+        }
+      }
+      if (activeCategoryGroup == null) {
+        for (final g in archivedCollections) {
+          if (g.category.code == _selectedCategoryCode) {
+            activeCategoryGroup = g;
+            break;
+          }
+        }
+      }
+      if (activeCategoryGroup == null &&
+          !widget.lockToCollection &&
+          !_isReadOnly &&
+          categories.isNotEmpty) {
+        activeCategoryGroup = categories.first;
+      }
     }
 
     CreditCard? activeCard;
@@ -436,17 +529,25 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           );
     }
 
-    final title = _isExpense
-        ? (_isEditing
-            ? 'Editar despesa'
-            : (widget.initialRecurring
-                ? 'Nova despesa recorrente'
-                : 'Nova despesa'))
-        : (_isEditing
-            ? 'Editar receita'
-            : (widget.initialRecurring
-                ? 'Nova receita recorrente'
-                : 'Nova receita'));
+    final title = _isReadOnly
+        ? 'Detalhes da despesa'
+        : (_isExpense
+            ? (_isEditing
+                ? 'Editar despesa'
+                : (widget.lockToCollection
+                    ? 'Nova despesa na coleção'
+                    : (_isScheduled
+                        ? 'Pagamento programado'
+                        : (widget.initialRecurring
+                            ? 'Nova despesa recorrente'
+                            : 'Nova despesa'))))
+            : (_isEditing
+                ? 'Editar receita'
+                : (_isScheduled
+                    ? 'Receita programada'
+                    : (widget.initialRecurring
+                        ? 'Nova receita recorrente'
+                        : 'Nova receita'))));
 
     return Padding(
       padding: EdgeInsets.only(
@@ -482,7 +583,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                   Text(title, style: AppTypography.sectionTitle),
                   Row(
                     children: [
-                      if (_isEditing) ...[
+                      if (_isEditing && !_isReadOnly) ...[
                         CircularIconButton(
                           icon: LucideIcons.trash2,
                           backgroundColor: AppColors.dangerBg,
@@ -500,7 +601,42 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                   ),
                 ],
               ),
+              if (_isReadOnly) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceNeutral,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.archive,
+                        size: 18,
+                        color: AppColors.inkBlack,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Coleção arquivada: esta despesa está em modo somente leitura.',
+                          style: AppTypography.subtitle.copyWith(
+                            color: AppColors.inkBlack,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
+              AbsorbPointer(
+                absorbing: _isReadOnly,
+                child: Opacity(
+                  opacity: _isReadOnly ? 0.78 : 1.0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               Text('Valor em reais', style: AppTypography.subtitle),
               const SizedBox(height: 8),
               TextFormField(
@@ -572,94 +708,135 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                   }).toList(),
                 ),
               ] else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Categoria (${categories.length}/${CategoriesDao.maxCategoriesPerUser})',
-                      style: AppTypography.subtitle,
-                    ),
-                    if (categories.length < CategoriesDao.maxCategoriesPerUser)
-                      GestureDetector(
-                        onTap: () async {
-                          final createdCode =
-                              await CategoriesManagerSheet.showCreateCategoryDialog(
-                            context,
-                            ref,
-                          );
-                          if (createdCode != null && mounted) {
-                            setState(() {
-                              _selectedCategoryCode = createdCode;
-                              _selectedSubcategoryCode = null;
-                            });
-                          }
+                if (!widget.lockToCollection && !_isReadOnly) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Categoria (${categories.where((g) => !g.category.isCollection).length}/${CategoriesDao.maxCategoriesPerUser})',
+                        style: AppTypography.subtitle,
+                      ),
+                      if (categories
+                              .where((g) => !g.category.isCollection)
+                              .length <
+                          CategoriesDao.maxCategoriesPerUser)
+                        GestureDetector(
+                          onTap: () async {
+                            final createdCode = await CategoriesManagerSheet
+                                .showCreateCategoryDialog(
+                              context,
+                              ref,
+                            );
+                            if (createdCode != null && mounted) {
+                              setState(() {
+                                _selectedCategoryCode = createdCode;
+                                _selectedSubcategoryCode = null;
+                              });
+                            }
+                          },
+                          child: Text(
+                            '+ Nova categoria',
+                            style: AppTypography.sectionLink,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categories.map((group) {
+                      final cat = group.category;
+                      final selected =
+                          activeCategoryGroup?.category.code == cat.code;
+                      final catColor = Color(cat.colorHex);
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedCategoryCode = cat.code;
+                            _selectedSubcategoryCode = null;
+                          });
                         },
-                        child: Text(
-                          '+ Nova categoria',
-                          style: AppTypography.sectionLink,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: categories.map((group) {
-                    final cat = group.category;
-                    final selected =
-                        activeCategoryGroup?.category.code == cat.code;
-                    final catColor = Color(cat.colorHex);
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedCategoryCode = cat.code;
-                          _selectedSubcategoryCode = null;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 9,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: selected
-                              ? catColor
-                              : AppColors.surfaceNeutral,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: selected ? Colors.white : catColor,
-                                shape: BoxShape.circle,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: selected
+                                ? catColor
+                                : AppColors.surfaceNeutral,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: selected ? Colors.white : catColor,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              cat.name,
-                              style: AppTypography.button(
-                                color: selected
-                                    ? Colors.white
-                                    : AppColors.inkBlack,
+                              const SizedBox(width: 7),
+                              Text(
+                                cat.name,
+                                style: AppTypography.button(
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.inkBlack,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
+                      );
+                    }).toList(),
+                  ),
+                ] else if (activeCategoryGroup != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Color(activeCategoryGroup.category.colorHex)
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Color(activeCategoryGroup.category.colorHex),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Coleção: ${activeCategoryGroup.category.name}',
+                            style: AppTypography.itemTitle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (activeCategoryGroup != null) ...[
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Subcategoria', style: AppTypography.subtitle),
+                      Text(
+                        widget.lockToCollection
+                            ? 'Categoria da coleção'
+                            : 'Subcategoria',
+                        style: AppTypography.subtitle,
+                      ),
                       GestureDetector(
                         onTap: () async {
                           final createdSub = await CategoriesManagerSheet
@@ -676,7 +853,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                           }
                         },
                         child: Text(
-                          '+ Nova subcategoria',
+                          widget.lockToCollection
+                              ? '+ Nova categoria'
+                              : '+ Nova subcategoria',
                           style: AppTypography.sectionLink,
                         ),
                       ),
@@ -804,8 +983,57 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         value: _isRecurring,
                         activeTrackColor: AppColors.accentLime,
                         activeThumbColor: AppColors.inkBlack,
-                        onChanged: (value) =>
-                            setState(() => _isRecurring = value),
+                        onChanged: (value) => setState(() {
+                          _isRecurring = value;
+                          if (value) _isScheduled = false;
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceNeutral,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.calendarClock,
+                        size: 18,
+                        color: AppColors.inkBlack,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Programar para a data',
+                              style: AppTypography.itemTitle,
+                            ),
+                            Text(
+                              'Fica agendado e só altera o saldo quando você efetivar.',
+                              style: AppTypography.subtitle.copyWith(
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _isScheduled,
+                        activeTrackColor: AppColors.accentLime,
+                        activeThumbColor: AppColors.inkBlack,
+                        onChanged: (value) => setState(() {
+                          _isScheduled = value;
+                          if (value) _isRecurring = false;
+                        }),
                       ),
                     ],
                   ),
@@ -935,25 +1163,64 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       }).toList(),
                     ),
                     if (activeCard != null) ...[
+                      if (!_isEditing) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Parcelas (mínimo 1x, sem limite máximo)',
+                          style: AppTypography.subtitle,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _installmentsController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          onChanged: (_) => setState(() {}),
+                          style: AppTypography.itemTitle,
+                          decoration: const InputDecoration(
+                            hintText: 'Ex.: 1, 3, 12, 24',
+                            suffixText: 'x',
+                          ),
+                          validator: (value) {
+                            final n = int.tryParse(value?.trim() ?? '');
+                            if (n == null || n < 1) {
+                              return 'Informe ao menos 1 parcela.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       _InvoiceAllocationPreview(
                         card: activeCard,
                         purchaseDate: _selectedDate,
+                        installments: _isEditing ? 1 : _parsedInstallments,
+                        totalCents: CurrencyFormatter.parseDigitsToCents(
+                          _amountController.text,
+                        ),
                       ),
                     ],
                   ],
                 ],
               ],
               const SizedBox(height: 24),
-              PillActionButton(
-                label: _isEditing
-                    ? 'Salvar alterações'
-                    : (widget.initialRecurring
-                        ? 'Salvar recorrência'
-                        : 'Confirmar lançamento'),
-                icon: LucideIcons.check,
-                isLoading: _isSaving,
-                onPressed: () => _handleSubmit(cards, categories),
+              if (!_isReadOnly)
+                PillActionButton(
+                  label: _isEditing
+                      ? 'Salvar alterações'
+                      : (_isScheduled
+                          ? 'Salvar agendamento'
+                          : (widget.initialRecurring
+                              ? 'Salvar recorrência'
+                              : 'Confirmar lançamento')),
+                  icon: LucideIcons.check,
+                  isLoading: _isSaving,
+                  onPressed: () => _handleSubmit(cards, categories),
+                ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -967,10 +1234,14 @@ class _InvoiceAllocationPreview extends StatelessWidget {
   const _InvoiceAllocationPreview({
     required this.card,
     required this.purchaseDate,
+    this.installments = 1,
+    this.totalCents = 0,
   });
 
   final CreditCard card;
   final DateTime purchaseDate;
+  final int installments;
+  final int totalCents;
 
   @override
   Widget build(BuildContext context) {
@@ -980,6 +1251,8 @@ class _InvoiceAllocationPreview extends StatelessWidget {
     );
     final allocatedNextMonth = purchaseDate.day >= card.closingDay;
     final periodLabel = DateFormatter.formatMonthYear(period.month, period.year);
+    final perInstallmentCents =
+        installments > 1 && totalCents > 0 ? totalCents ~/ installments : 0;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1000,14 +1273,18 @@ class _InvoiceAllocationPreview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Alocada na fatura de $periodLabel',
+                  installments > 1
+                      ? '${installments}x • 1ª parcela na fatura de $periodLabel'
+                      : 'Alocada na fatura de $periodLabel',
                   style: AppTypography.itemTitle.copyWith(fontSize: 13.5),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  allocatedNextMonth
-                      ? 'Compra no dia ${purchaseDate.day} (fechamento dia ${card.closingDay}): entra no mês seguinte.'
-                      : 'Compra antes do fechamento (dia ${card.closingDay}): entra no mês atual.',
+                  installments > 1 && perInstallmentCents > 0
+                      ? 'Parcelas de ${CurrencyFormatter.formatCents(perInstallmentCents)} distribuídas nas próximas $installments faturas.'
+                      : (allocatedNextMonth
+                          ? 'Compra no dia ${purchaseDate.day} (fechamento dia ${card.closingDay}): entra no mês seguinte.'
+                          : 'Compra antes do fechamento (dia ${card.closingDay}): entra no mês atual.'),
                   style: AppTypography.subtitle,
                 ),
               ],

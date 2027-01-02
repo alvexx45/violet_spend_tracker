@@ -385,6 +385,36 @@ class $ExpenseCategoriesTable extends ExpenseCategories
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isCollectionMeta = const VerificationMeta(
+    'isCollection',
+  );
+  @override
+  late final GeneratedColumn<bool> isCollection = GeneratedColumn<bool>(
+    'is_collection',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_collection" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isArchivedMeta = const VerificationMeta(
+    'isArchived',
+  );
+  @override
+  late final GeneratedColumn<bool> isArchived = GeneratedColumn<bool>(
+    'is_archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     code,
@@ -392,6 +422,8 @@ class $ExpenseCategoriesTable extends ExpenseCategories
     name,
     colorHex,
     isDefault,
+    isCollection,
+    isArchived,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -441,6 +473,21 @@ class $ExpenseCategoriesTable extends ExpenseCategories
         isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
       );
     }
+    if (data.containsKey('is_collection')) {
+      context.handle(
+        _isCollectionMeta,
+        isCollection.isAcceptableOrUnknown(
+          data['is_collection']!,
+          _isCollectionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_archived')) {
+      context.handle(
+        _isArchivedMeta,
+        isArchived.isAcceptableOrUnknown(data['is_archived']!, _isArchivedMeta),
+      );
+    }
     return context;
   }
 
@@ -474,6 +521,14 @@ class $ExpenseCategoriesTable extends ExpenseCategories
         DriftSqlType.bool,
         data['${effectivePrefix}is_default'],
       )!,
+      isCollection: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_collection'],
+      )!,
+      isArchived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_archived'],
+      )!,
     );
   }
 
@@ -491,12 +546,21 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
   /// Cor ARGB em inteiro (ex.: 0xFFE67E22).
   final int colorHex;
   final bool isDefault;
+
+  /// Quando `true`, esta categoria representa uma Coleção de despesas,
+  /// e suas subcategorias representam as categorias exclusivas da coleção.
+  final bool isCollection;
+
+  /// Quando `true`, a coleção está arquivada e suas despesas ficam somente leitura.
+  final bool isArchived;
   const ExpenseCategory({
     required this.code,
     required this.userCode,
     required this.name,
     required this.colorHex,
     required this.isDefault,
+    required this.isCollection,
+    required this.isArchived,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -506,6 +570,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     map['name'] = Variable<String>(name);
     map['color_hex'] = Variable<int>(colorHex);
     map['is_default'] = Variable<bool>(isDefault);
+    map['is_collection'] = Variable<bool>(isCollection);
+    map['is_archived'] = Variable<bool>(isArchived);
     return map;
   }
 
@@ -516,6 +582,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       name: Value(name),
       colorHex: Value(colorHex),
       isDefault: Value(isDefault),
+      isCollection: Value(isCollection),
+      isArchived: Value(isArchived),
     );
   }
 
@@ -530,6 +598,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       name: serializer.fromJson<String>(json['name']),
       colorHex: serializer.fromJson<int>(json['colorHex']),
       isDefault: serializer.fromJson<bool>(json['isDefault']),
+      isCollection: serializer.fromJson<bool>(json['isCollection']),
+      isArchived: serializer.fromJson<bool>(json['isArchived']),
     );
   }
   @override
@@ -541,6 +611,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       'name': serializer.toJson<String>(name),
       'colorHex': serializer.toJson<int>(colorHex),
       'isDefault': serializer.toJson<bool>(isDefault),
+      'isCollection': serializer.toJson<bool>(isCollection),
+      'isArchived': serializer.toJson<bool>(isArchived),
     };
   }
 
@@ -550,12 +622,16 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     String? name,
     int? colorHex,
     bool? isDefault,
+    bool? isCollection,
+    bool? isArchived,
   }) => ExpenseCategory(
     code: code ?? this.code,
     userCode: userCode ?? this.userCode,
     name: name ?? this.name,
     colorHex: colorHex ?? this.colorHex,
     isDefault: isDefault ?? this.isDefault,
+    isCollection: isCollection ?? this.isCollection,
+    isArchived: isArchived ?? this.isArchived,
   );
   ExpenseCategory copyWithCompanion(ExpenseCategoriesCompanion data) {
     return ExpenseCategory(
@@ -564,6 +640,12 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       name: data.name.present ? data.name.value : this.name,
       colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
       isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      isCollection: data.isCollection.present
+          ? data.isCollection.value
+          : this.isCollection,
+      isArchived: data.isArchived.present
+          ? data.isArchived.value
+          : this.isArchived,
     );
   }
 
@@ -574,13 +656,23 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
           ..write('userCode: $userCode, ')
           ..write('name: $name, ')
           ..write('colorHex: $colorHex, ')
-          ..write('isDefault: $isDefault')
+          ..write('isDefault: $isDefault, ')
+          ..write('isCollection: $isCollection, ')
+          ..write('isArchived: $isArchived')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(code, userCode, name, colorHex, isDefault);
+  int get hashCode => Object.hash(
+    code,
+    userCode,
+    name,
+    colorHex,
+    isDefault,
+    isCollection,
+    isArchived,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -589,7 +681,9 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
           other.userCode == this.userCode &&
           other.name == this.name &&
           other.colorHex == this.colorHex &&
-          other.isDefault == this.isDefault);
+          other.isDefault == this.isDefault &&
+          other.isCollection == this.isCollection &&
+          other.isArchived == this.isArchived);
 }
 
 class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
@@ -598,12 +692,16 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
   final Value<String> name;
   final Value<int> colorHex;
   final Value<bool> isDefault;
+  final Value<bool> isCollection;
+  final Value<bool> isArchived;
   const ExpenseCategoriesCompanion({
     this.code = const Value.absent(),
     this.userCode = const Value.absent(),
     this.name = const Value.absent(),
     this.colorHex = const Value.absent(),
     this.isDefault = const Value.absent(),
+    this.isCollection = const Value.absent(),
+    this.isArchived = const Value.absent(),
   });
   ExpenseCategoriesCompanion.insert({
     this.code = const Value.absent(),
@@ -611,6 +709,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     required String name,
     required int colorHex,
     this.isDefault = const Value.absent(),
+    this.isCollection = const Value.absent(),
+    this.isArchived = const Value.absent(),
   }) : userCode = Value(userCode),
        name = Value(name),
        colorHex = Value(colorHex);
@@ -620,6 +720,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     Expression<String>? name,
     Expression<int>? colorHex,
     Expression<bool>? isDefault,
+    Expression<bool>? isCollection,
+    Expression<bool>? isArchived,
   }) {
     return RawValuesInsertable({
       if (code != null) 'code': code,
@@ -627,6 +729,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
       if (name != null) 'name': name,
       if (colorHex != null) 'color_hex': colorHex,
       if (isDefault != null) 'is_default': isDefault,
+      if (isCollection != null) 'is_collection': isCollection,
+      if (isArchived != null) 'is_archived': isArchived,
     });
   }
 
@@ -636,6 +740,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     Value<String>? name,
     Value<int>? colorHex,
     Value<bool>? isDefault,
+    Value<bool>? isCollection,
+    Value<bool>? isArchived,
   }) {
     return ExpenseCategoriesCompanion(
       code: code ?? this.code,
@@ -643,6 +749,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
       name: name ?? this.name,
       colorHex: colorHex ?? this.colorHex,
       isDefault: isDefault ?? this.isDefault,
+      isCollection: isCollection ?? this.isCollection,
+      isArchived: isArchived ?? this.isArchived,
     );
   }
 
@@ -664,6 +772,12 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     if (isDefault.present) {
       map['is_default'] = Variable<bool>(isDefault.value);
     }
+    if (isCollection.present) {
+      map['is_collection'] = Variable<bool>(isCollection.value);
+    }
+    if (isArchived.present) {
+      map['is_archived'] = Variable<bool>(isArchived.value);
+    }
     return map;
   }
 
@@ -674,7 +788,9 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
           ..write('userCode: $userCode, ')
           ..write('name: $name, ')
           ..write('colorHex: $colorHex, ')
-          ..write('isDefault: $isDefault')
+          ..write('isDefault: $isDefault, ')
+          ..write('isCollection: $isCollection, ')
+          ..write('isArchived: $isArchived')
           ..write(')'))
         .toString();
   }
@@ -5573,6 +5689,971 @@ class RecurringTransactionsCompanion
   }
 }
 
+class $ScheduledTransactionsTable extends ScheduledTransactions
+    with TableInfo<$ScheduledTransactionsTable, ScheduledTransaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScheduledTransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<int> code = GeneratedColumn<int>(
+    'code',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _userCodeMeta = const VerificationMeta(
+    'userCode',
+  );
+  @override
+  late final GeneratedColumn<int> userCode = GeneratedColumn<int>(
+    'user_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES users (code) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<RecurringKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<RecurringKind>(
+        $ScheduledTransactionsTable.$converterkind,
+      );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueCentsMeta = const VerificationMeta(
+    'valueCents',
+  );
+  @override
+  late final GeneratedColumn<int> valueCents = GeneratedColumn<int>(
+    'value_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduledDateMeta = const VerificationMeta(
+    'scheduledDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> scheduledDate =
+      GeneratedColumn<DateTime>(
+        'scheduled_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _executedMeta = const VerificationMeta(
+    'executed',
+  );
+  @override
+  late final GeneratedColumn<bool> executed = GeneratedColumn<bool>(
+    'executed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("executed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _executedAtMeta = const VerificationMeta(
+    'executedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> executedAt = GeneratedColumn<DateTime>(
+    'executed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _categoryCodeMeta = const VerificationMeta(
+    'categoryCode',
+  );
+  @override
+  late final GeneratedColumn<int> categoryCode = GeneratedColumn<int>(
+    'category_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expense_categories (code) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _subcategoryCodeMeta = const VerificationMeta(
+    'subcategoryCode',
+  );
+  @override
+  late final GeneratedColumn<int> subcategoryCode = GeneratedColumn<int>(
+    'subcategory_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expense_subcategories (code) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PaymentMethod?, String>
+  paymentMethod =
+      GeneratedColumn<String>(
+        'payment_method',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<PaymentMethod?>(
+        $ScheduledTransactionsTable.$converterpaymentMethodn,
+      );
+  static const VerificationMeta _creditCardCodeMeta = const VerificationMeta(
+    'creditCardCode',
+  );
+  @override
+  late final GeneratedColumn<int> creditCardCode = GeneratedColumn<int>(
+    'credit_card_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES credit_cards (code) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _installmentsMeta = const VerificationMeta(
+    'installments',
+  );
+  @override
+  late final GeneratedColumn<int> installments = GeneratedColumn<int>(
+    'installments',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _institutionMeta = const VerificationMeta(
+    'institution',
+  );
+  @override
+  late final GeneratedColumn<String> institution = GeneratedColumn<String>(
+    'institution',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _incomeTypeMeta = const VerificationMeta(
+    'incomeType',
+  );
+  @override
+  late final GeneratedColumn<String> incomeType = GeneratedColumn<String>(
+    'income_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    code,
+    userCode,
+    kind,
+    title,
+    valueCents,
+    scheduledDate,
+    executed,
+    executedAt,
+    categoryCode,
+    subcategoryCode,
+    paymentMethod,
+    creditCardCode,
+    installments,
+    institution,
+    source,
+    incomeType,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'scheduled_transactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScheduledTransaction> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('user_code')) {
+      context.handle(
+        _userCodeMeta,
+        userCode.isAcceptableOrUnknown(data['user_code']!, _userCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userCodeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('value_cents')) {
+      context.handle(
+        _valueCentsMeta,
+        valueCents.isAcceptableOrUnknown(data['value_cents']!, _valueCentsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueCentsMeta);
+    }
+    if (data.containsKey('scheduled_date')) {
+      context.handle(
+        _scheduledDateMeta,
+        scheduledDate.isAcceptableOrUnknown(
+          data['scheduled_date']!,
+          _scheduledDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledDateMeta);
+    }
+    if (data.containsKey('executed')) {
+      context.handle(
+        _executedMeta,
+        executed.isAcceptableOrUnknown(data['executed']!, _executedMeta),
+      );
+    }
+    if (data.containsKey('executed_at')) {
+      context.handle(
+        _executedAtMeta,
+        executedAt.isAcceptableOrUnknown(data['executed_at']!, _executedAtMeta),
+      );
+    }
+    if (data.containsKey('category_code')) {
+      context.handle(
+        _categoryCodeMeta,
+        categoryCode.isAcceptableOrUnknown(
+          data['category_code']!,
+          _categoryCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('subcategory_code')) {
+      context.handle(
+        _subcategoryCodeMeta,
+        subcategoryCode.isAcceptableOrUnknown(
+          data['subcategory_code']!,
+          _subcategoryCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('credit_card_code')) {
+      context.handle(
+        _creditCardCodeMeta,
+        creditCardCode.isAcceptableOrUnknown(
+          data['credit_card_code']!,
+          _creditCardCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('installments')) {
+      context.handle(
+        _installmentsMeta,
+        installments.isAcceptableOrUnknown(
+          data['installments']!,
+          _installmentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('institution')) {
+      context.handle(
+        _institutionMeta,
+        institution.isAcceptableOrUnknown(
+          data['institution']!,
+          _institutionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('income_type')) {
+      context.handle(
+        _incomeTypeMeta,
+        incomeType.isAcceptableOrUnknown(data['income_type']!, _incomeTypeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {code};
+  @override
+  ScheduledTransaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScheduledTransaction(
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}code'],
+      )!,
+      userCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_code'],
+      )!,
+      kind: $ScheduledTransactionsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      valueCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}value_cents'],
+      )!,
+      scheduledDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}scheduled_date'],
+      )!,
+      executed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}executed'],
+      )!,
+      executedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}executed_at'],
+      ),
+      categoryCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category_code'],
+      ),
+      subcategoryCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subcategory_code'],
+      ),
+      paymentMethod: $ScheduledTransactionsTable.$converterpaymentMethodn
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}payment_method'],
+            ),
+          ),
+      creditCardCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}credit_card_code'],
+      ),
+      installments: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}installments'],
+      )!,
+      institution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}institution'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      ),
+      incomeType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}income_type'],
+      ),
+    );
+  }
+
+  @override
+  $ScheduledTransactionsTable createAlias(String alias) {
+    return $ScheduledTransactionsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<RecurringKind, String> $converterkind =
+      const RecurringKindConverter();
+  static TypeConverter<PaymentMethod, String> $converterpaymentMethod =
+      const PaymentMethodConverter();
+  static TypeConverter<PaymentMethod?, String?> $converterpaymentMethodn =
+      NullAwareTypeConverter.wrap($converterpaymentMethod);
+}
+
+class ScheduledTransaction extends DataClass
+    implements Insertable<ScheduledTransaction> {
+  final int code;
+  final int userCode;
+
+  /// Reutiliza `RecurringKind` (`expense` ou `income`).
+  final RecurringKind kind;
+  final String title;
+
+  /// Valor programado em centavos; só altera saldo após efetivação.
+  final int valueCents;
+  final DateTime scheduledDate;
+  final bool executed;
+  final DateTime? executedAt;
+  final int? categoryCode;
+  final int? subcategoryCode;
+  final PaymentMethod? paymentMethod;
+  final int? creditCardCode;
+  final int installments;
+  final String institution;
+  final String? source;
+  final String? incomeType;
+  const ScheduledTransaction({
+    required this.code,
+    required this.userCode,
+    required this.kind,
+    required this.title,
+    required this.valueCents,
+    required this.scheduledDate,
+    required this.executed,
+    this.executedAt,
+    this.categoryCode,
+    this.subcategoryCode,
+    this.paymentMethod,
+    this.creditCardCode,
+    required this.installments,
+    required this.institution,
+    this.source,
+    this.incomeType,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['code'] = Variable<int>(code);
+    map['user_code'] = Variable<int>(userCode);
+    {
+      map['kind'] = Variable<String>(
+        $ScheduledTransactionsTable.$converterkind.toSql(kind),
+      );
+    }
+    map['title'] = Variable<String>(title);
+    map['value_cents'] = Variable<int>(valueCents);
+    map['scheduled_date'] = Variable<DateTime>(scheduledDate);
+    map['executed'] = Variable<bool>(executed);
+    if (!nullToAbsent || executedAt != null) {
+      map['executed_at'] = Variable<DateTime>(executedAt);
+    }
+    if (!nullToAbsent || categoryCode != null) {
+      map['category_code'] = Variable<int>(categoryCode);
+    }
+    if (!nullToAbsent || subcategoryCode != null) {
+      map['subcategory_code'] = Variable<int>(subcategoryCode);
+    }
+    if (!nullToAbsent || paymentMethod != null) {
+      map['payment_method'] = Variable<String>(
+        $ScheduledTransactionsTable.$converterpaymentMethodn.toSql(
+          paymentMethod,
+        ),
+      );
+    }
+    if (!nullToAbsent || creditCardCode != null) {
+      map['credit_card_code'] = Variable<int>(creditCardCode);
+    }
+    map['installments'] = Variable<int>(installments);
+    map['institution'] = Variable<String>(institution);
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
+    }
+    if (!nullToAbsent || incomeType != null) {
+      map['income_type'] = Variable<String>(incomeType);
+    }
+    return map;
+  }
+
+  ScheduledTransactionsCompanion toCompanion(bool nullToAbsent) {
+    return ScheduledTransactionsCompanion(
+      code: Value(code),
+      userCode: Value(userCode),
+      kind: Value(kind),
+      title: Value(title),
+      valueCents: Value(valueCents),
+      scheduledDate: Value(scheduledDate),
+      executed: Value(executed),
+      executedAt: executedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(executedAt),
+      categoryCode: categoryCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryCode),
+      subcategoryCode: subcategoryCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subcategoryCode),
+      paymentMethod: paymentMethod == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paymentMethod),
+      creditCardCode: creditCardCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditCardCode),
+      installments: Value(installments),
+      institution: Value(institution),
+      source: source == null && nullToAbsent
+          ? const Value.absent()
+          : Value(source),
+      incomeType: incomeType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(incomeType),
+    );
+  }
+
+  factory ScheduledTransaction.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScheduledTransaction(
+      code: serializer.fromJson<int>(json['code']),
+      userCode: serializer.fromJson<int>(json['userCode']),
+      kind: serializer.fromJson<RecurringKind>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      valueCents: serializer.fromJson<int>(json['valueCents']),
+      scheduledDate: serializer.fromJson<DateTime>(json['scheduledDate']),
+      executed: serializer.fromJson<bool>(json['executed']),
+      executedAt: serializer.fromJson<DateTime?>(json['executedAt']),
+      categoryCode: serializer.fromJson<int?>(json['categoryCode']),
+      subcategoryCode: serializer.fromJson<int?>(json['subcategoryCode']),
+      paymentMethod: serializer.fromJson<PaymentMethod?>(json['paymentMethod']),
+      creditCardCode: serializer.fromJson<int?>(json['creditCardCode']),
+      installments: serializer.fromJson<int>(json['installments']),
+      institution: serializer.fromJson<String>(json['institution']),
+      source: serializer.fromJson<String?>(json['source']),
+      incomeType: serializer.fromJson<String?>(json['incomeType']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'code': serializer.toJson<int>(code),
+      'userCode': serializer.toJson<int>(userCode),
+      'kind': serializer.toJson<RecurringKind>(kind),
+      'title': serializer.toJson<String>(title),
+      'valueCents': serializer.toJson<int>(valueCents),
+      'scheduledDate': serializer.toJson<DateTime>(scheduledDate),
+      'executed': serializer.toJson<bool>(executed),
+      'executedAt': serializer.toJson<DateTime?>(executedAt),
+      'categoryCode': serializer.toJson<int?>(categoryCode),
+      'subcategoryCode': serializer.toJson<int?>(subcategoryCode),
+      'paymentMethod': serializer.toJson<PaymentMethod?>(paymentMethod),
+      'creditCardCode': serializer.toJson<int?>(creditCardCode),
+      'installments': serializer.toJson<int>(installments),
+      'institution': serializer.toJson<String>(institution),
+      'source': serializer.toJson<String?>(source),
+      'incomeType': serializer.toJson<String?>(incomeType),
+    };
+  }
+
+  ScheduledTransaction copyWith({
+    int? code,
+    int? userCode,
+    RecurringKind? kind,
+    String? title,
+    int? valueCents,
+    DateTime? scheduledDate,
+    bool? executed,
+    Value<DateTime?> executedAt = const Value.absent(),
+    Value<int?> categoryCode = const Value.absent(),
+    Value<int?> subcategoryCode = const Value.absent(),
+    Value<PaymentMethod?> paymentMethod = const Value.absent(),
+    Value<int?> creditCardCode = const Value.absent(),
+    int? installments,
+    String? institution,
+    Value<String?> source = const Value.absent(),
+    Value<String?> incomeType = const Value.absent(),
+  }) => ScheduledTransaction(
+    code: code ?? this.code,
+    userCode: userCode ?? this.userCode,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    valueCents: valueCents ?? this.valueCents,
+    scheduledDate: scheduledDate ?? this.scheduledDate,
+    executed: executed ?? this.executed,
+    executedAt: executedAt.present ? executedAt.value : this.executedAt,
+    categoryCode: categoryCode.present ? categoryCode.value : this.categoryCode,
+    subcategoryCode: subcategoryCode.present
+        ? subcategoryCode.value
+        : this.subcategoryCode,
+    paymentMethod: paymentMethod.present
+        ? paymentMethod.value
+        : this.paymentMethod,
+    creditCardCode: creditCardCode.present
+        ? creditCardCode.value
+        : this.creditCardCode,
+    installments: installments ?? this.installments,
+    institution: institution ?? this.institution,
+    source: source.present ? source.value : this.source,
+    incomeType: incomeType.present ? incomeType.value : this.incomeType,
+  );
+  ScheduledTransaction copyWithCompanion(ScheduledTransactionsCompanion data) {
+    return ScheduledTransaction(
+      code: data.code.present ? data.code.value : this.code,
+      userCode: data.userCode.present ? data.userCode.value : this.userCode,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      valueCents: data.valueCents.present
+          ? data.valueCents.value
+          : this.valueCents,
+      scheduledDate: data.scheduledDate.present
+          ? data.scheduledDate.value
+          : this.scheduledDate,
+      executed: data.executed.present ? data.executed.value : this.executed,
+      executedAt: data.executedAt.present
+          ? data.executedAt.value
+          : this.executedAt,
+      categoryCode: data.categoryCode.present
+          ? data.categoryCode.value
+          : this.categoryCode,
+      subcategoryCode: data.subcategoryCode.present
+          ? data.subcategoryCode.value
+          : this.subcategoryCode,
+      paymentMethod: data.paymentMethod.present
+          ? data.paymentMethod.value
+          : this.paymentMethod,
+      creditCardCode: data.creditCardCode.present
+          ? data.creditCardCode.value
+          : this.creditCardCode,
+      installments: data.installments.present
+          ? data.installments.value
+          : this.installments,
+      institution: data.institution.present
+          ? data.institution.value
+          : this.institution,
+      source: data.source.present ? data.source.value : this.source,
+      incomeType: data.incomeType.present
+          ? data.incomeType.value
+          : this.incomeType,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduledTransaction(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('valueCents: $valueCents, ')
+          ..write('scheduledDate: $scheduledDate, ')
+          ..write('executed: $executed, ')
+          ..write('executedAt: $executedAt, ')
+          ..write('categoryCode: $categoryCode, ')
+          ..write('subcategoryCode: $subcategoryCode, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('creditCardCode: $creditCardCode, ')
+          ..write('installments: $installments, ')
+          ..write('institution: $institution, ')
+          ..write('source: $source, ')
+          ..write('incomeType: $incomeType')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    code,
+    userCode,
+    kind,
+    title,
+    valueCents,
+    scheduledDate,
+    executed,
+    executedAt,
+    categoryCode,
+    subcategoryCode,
+    paymentMethod,
+    creditCardCode,
+    installments,
+    institution,
+    source,
+    incomeType,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScheduledTransaction &&
+          other.code == this.code &&
+          other.userCode == this.userCode &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.valueCents == this.valueCents &&
+          other.scheduledDate == this.scheduledDate &&
+          other.executed == this.executed &&
+          other.executedAt == this.executedAt &&
+          other.categoryCode == this.categoryCode &&
+          other.subcategoryCode == this.subcategoryCode &&
+          other.paymentMethod == this.paymentMethod &&
+          other.creditCardCode == this.creditCardCode &&
+          other.installments == this.installments &&
+          other.institution == this.institution &&
+          other.source == this.source &&
+          other.incomeType == this.incomeType);
+}
+
+class ScheduledTransactionsCompanion
+    extends UpdateCompanion<ScheduledTransaction> {
+  final Value<int> code;
+  final Value<int> userCode;
+  final Value<RecurringKind> kind;
+  final Value<String> title;
+  final Value<int> valueCents;
+  final Value<DateTime> scheduledDate;
+  final Value<bool> executed;
+  final Value<DateTime?> executedAt;
+  final Value<int?> categoryCode;
+  final Value<int?> subcategoryCode;
+  final Value<PaymentMethod?> paymentMethod;
+  final Value<int?> creditCardCode;
+  final Value<int> installments;
+  final Value<String> institution;
+  final Value<String?> source;
+  final Value<String?> incomeType;
+  const ScheduledTransactionsCompanion({
+    this.code = const Value.absent(),
+    this.userCode = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.valueCents = const Value.absent(),
+    this.scheduledDate = const Value.absent(),
+    this.executed = const Value.absent(),
+    this.executedAt = const Value.absent(),
+    this.categoryCode = const Value.absent(),
+    this.subcategoryCode = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    this.creditCardCode = const Value.absent(),
+    this.installments = const Value.absent(),
+    this.institution = const Value.absent(),
+    this.source = const Value.absent(),
+    this.incomeType = const Value.absent(),
+  });
+  ScheduledTransactionsCompanion.insert({
+    this.code = const Value.absent(),
+    required int userCode,
+    required RecurringKind kind,
+    required String title,
+    required int valueCents,
+    required DateTime scheduledDate,
+    this.executed = const Value.absent(),
+    this.executedAt = const Value.absent(),
+    this.categoryCode = const Value.absent(),
+    this.subcategoryCode = const Value.absent(),
+    this.paymentMethod = const Value.absent(),
+    this.creditCardCode = const Value.absent(),
+    this.installments = const Value.absent(),
+    this.institution = const Value.absent(),
+    this.source = const Value.absent(),
+    this.incomeType = const Value.absent(),
+  }) : userCode = Value(userCode),
+       kind = Value(kind),
+       title = Value(title),
+       valueCents = Value(valueCents),
+       scheduledDate = Value(scheduledDate);
+  static Insertable<ScheduledTransaction> custom({
+    Expression<int>? code,
+    Expression<int>? userCode,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<int>? valueCents,
+    Expression<DateTime>? scheduledDate,
+    Expression<bool>? executed,
+    Expression<DateTime>? executedAt,
+    Expression<int>? categoryCode,
+    Expression<int>? subcategoryCode,
+    Expression<String>? paymentMethod,
+    Expression<int>? creditCardCode,
+    Expression<int>? installments,
+    Expression<String>? institution,
+    Expression<String>? source,
+    Expression<String>? incomeType,
+  }) {
+    return RawValuesInsertable({
+      if (code != null) 'code': code,
+      if (userCode != null) 'user_code': userCode,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (valueCents != null) 'value_cents': valueCents,
+      if (scheduledDate != null) 'scheduled_date': scheduledDate,
+      if (executed != null) 'executed': executed,
+      if (executedAt != null) 'executed_at': executedAt,
+      if (categoryCode != null) 'category_code': categoryCode,
+      if (subcategoryCode != null) 'subcategory_code': subcategoryCode,
+      if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (creditCardCode != null) 'credit_card_code': creditCardCode,
+      if (installments != null) 'installments': installments,
+      if (institution != null) 'institution': institution,
+      if (source != null) 'source': source,
+      if (incomeType != null) 'income_type': incomeType,
+    });
+  }
+
+  ScheduledTransactionsCompanion copyWith({
+    Value<int>? code,
+    Value<int>? userCode,
+    Value<RecurringKind>? kind,
+    Value<String>? title,
+    Value<int>? valueCents,
+    Value<DateTime>? scheduledDate,
+    Value<bool>? executed,
+    Value<DateTime?>? executedAt,
+    Value<int?>? categoryCode,
+    Value<int?>? subcategoryCode,
+    Value<PaymentMethod?>? paymentMethod,
+    Value<int?>? creditCardCode,
+    Value<int>? installments,
+    Value<String>? institution,
+    Value<String?>? source,
+    Value<String?>? incomeType,
+  }) {
+    return ScheduledTransactionsCompanion(
+      code: code ?? this.code,
+      userCode: userCode ?? this.userCode,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      valueCents: valueCents ?? this.valueCents,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      executed: executed ?? this.executed,
+      executedAt: executedAt ?? this.executedAt,
+      categoryCode: categoryCode ?? this.categoryCode,
+      subcategoryCode: subcategoryCode ?? this.subcategoryCode,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      creditCardCode: creditCardCode ?? this.creditCardCode,
+      installments: installments ?? this.installments,
+      institution: institution ?? this.institution,
+      source: source ?? this.source,
+      incomeType: incomeType ?? this.incomeType,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (code.present) {
+      map['code'] = Variable<int>(code.value);
+    }
+    if (userCode.present) {
+      map['user_code'] = Variable<int>(userCode.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $ScheduledTransactionsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (valueCents.present) {
+      map['value_cents'] = Variable<int>(valueCents.value);
+    }
+    if (scheduledDate.present) {
+      map['scheduled_date'] = Variable<DateTime>(scheduledDate.value);
+    }
+    if (executed.present) {
+      map['executed'] = Variable<bool>(executed.value);
+    }
+    if (executedAt.present) {
+      map['executed_at'] = Variable<DateTime>(executedAt.value);
+    }
+    if (categoryCode.present) {
+      map['category_code'] = Variable<int>(categoryCode.value);
+    }
+    if (subcategoryCode.present) {
+      map['subcategory_code'] = Variable<int>(subcategoryCode.value);
+    }
+    if (paymentMethod.present) {
+      map['payment_method'] = Variable<String>(
+        $ScheduledTransactionsTable.$converterpaymentMethodn.toSql(
+          paymentMethod.value,
+        ),
+      );
+    }
+    if (creditCardCode.present) {
+      map['credit_card_code'] = Variable<int>(creditCardCode.value);
+    }
+    if (installments.present) {
+      map['installments'] = Variable<int>(installments.value);
+    }
+    if (institution.present) {
+      map['institution'] = Variable<String>(institution.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (incomeType.present) {
+      map['income_type'] = Variable<String>(incomeType.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduledTransactionsCompanion(')
+          ..write('code: $code, ')
+          ..write('userCode: $userCode, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('valueCents: $valueCents, ')
+          ..write('scheduledDate: $scheduledDate, ')
+          ..write('executed: $executed, ')
+          ..write('executedAt: $executedAt, ')
+          ..write('categoryCode: $categoryCode, ')
+          ..write('subcategoryCode: $subcategoryCode, ')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('creditCardCode: $creditCardCode, ')
+          ..write('installments: $installments, ')
+          ..write('institution: $institution, ')
+          ..write('source: $source, ')
+          ..write('incomeType: $incomeType')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5595,6 +6676,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ExpensesTable expenses = $ExpensesTable(this);
   late final $RecurringTransactionsTable recurringTransactions =
       $RecurringTransactionsTable(this);
+  late final $ScheduledTransactionsTable scheduledTransactions =
+      $ScheduledTransactionsTable(this);
   late final UsersDao usersDao = UsersDao(this as AppDatabase);
   late final CategoriesDao categoriesDao = CategoriesDao(this as AppDatabase);
   late final InstitutionsDao institutionsDao = InstitutionsDao(
@@ -5608,6 +6691,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final RecurringDao recurringDao = RecurringDao(this as AppDatabase);
+  late final ScheduledDao scheduledDao = ScheduledDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5625,6 +6709,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     invoices,
     expenses,
     recurringTransactions,
+    scheduledTransactions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5746,6 +6831,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('recurring_transactions', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('scheduled_transactions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'expense_categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('scheduled_transactions', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'expense_subcategories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('scheduled_transactions', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'credit_cards',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('scheduled_transactions', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -5953,6 +7066,31 @@ final class $$UsersTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _recurringTransactionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $ScheduledTransactionsTable,
+    List<ScheduledTransaction>
+  >
+  _scheduledTransactionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTransactions,
+        aliasName: 'users__code__scheduled_transactions__user_code',
+      );
+
+  $$ScheduledTransactionsTableProcessedTableManager
+  get scheduledTransactionsRefs {
+    final manager = $$ScheduledTransactionsTableTableManager(
+      $_db,
+      $_db.scheduledTransactions,
+    ).filter((f) => f.userCode.code.sqlEquals($_itemColumn<int>('code')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _scheduledTransactionsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -6206,6 +7344,32 @@ class $$UsersTableFilterComposer extends Composer<_$AppDatabase, $UsersTable> {
               }) => $$RecurringTransactionsTableFilterComposer(
                 $db: $db,
                 $table: $db.recurringTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> scheduledTransactionsRefs(
+    Expression<bool> Function($$ScheduledTransactionsTableFilterComposer f) f,
+  ) {
+    final $$ScheduledTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.userCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -6497,6 +7661,32 @@ class $$UsersTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> scheduledTransactionsRefs<T extends Object>(
+    Expression<T> Function($$ScheduledTransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduledTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.userCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$UsersTableTableManager
@@ -6522,6 +7712,7 @@ class $$UsersTableTableManager
             bool creditCardsRefs,
             bool expensesRefs,
             bool recurringTransactionsRefs,
+            bool scheduledTransactionsRefs,
           })
         > {
   $$UsersTableTableManager(_$AppDatabase db, $UsersTable table)
@@ -6578,6 +7769,7 @@ class $$UsersTableTableManager
                 creditCardsRefs = false,
                 expensesRefs = false,
                 recurringTransactionsRefs = false,
+                scheduledTransactionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6591,6 +7783,7 @@ class $$UsersTableTableManager
                     if (creditCardsRefs) db.creditCards,
                     if (expensesRefs) db.expenses,
                     if (recurringTransactionsRefs) db.recurringTransactions,
+                    if (scheduledTransactionsRefs) db.scheduledTransactions,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6771,6 +7964,26 @@ class $$UsersTableTableManager
                           referencedColumn: 'user_code',
                           typedResults: items,
                         ),
+                      if (scheduledTransactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          User,
+                          $UsersTable,
+                          ScheduledTransaction,
+                          $ScheduledTransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$UsersTableReferences
+                              ._scheduledTransactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$UsersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTransactionsRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'user_code',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6801,6 +8014,7 @@ typedef $$UsersTableProcessedTableManager =
         bool creditCardsRefs,
         bool expensesRefs,
         bool recurringTransactionsRefs,
+        bool scheduledTransactionsRefs,
       })
     >;
 typedef $$ExpenseCategoriesTableCreateCompanionBuilder =
@@ -6810,6 +8024,8 @@ typedef $$ExpenseCategoriesTableCreateCompanionBuilder =
       required String name,
       required int colorHex,
       Value<bool> isDefault,
+      Value<bool> isCollection,
+      Value<bool> isArchived,
     });
 typedef $$ExpenseCategoriesTableUpdateCompanionBuilder =
     ExpenseCategoriesCompanion Function({
@@ -6818,6 +8034,8 @@ typedef $$ExpenseCategoriesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<int> colorHex,
       Value<bool> isDefault,
+      Value<bool> isCollection,
+      Value<bool> isArchived,
     });
 
 final class $$ExpenseCategoriesTableReferences
@@ -6920,6 +8138,32 @@ final class $$ExpenseCategoriesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $ScheduledTransactionsTable,
+    List<ScheduledTransaction>
+  >
+  _scheduledTransactionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTransactions,
+        aliasName:
+            'expense_categories__code__scheduled_transactions__category_code',
+      );
+
+  $$ScheduledTransactionsTableProcessedTableManager
+  get scheduledTransactionsRefs {
+    final manager = $$ScheduledTransactionsTableTableManager(
+      $_db,
+      $_db.scheduledTransactions,
+    ).filter((f) => f.categoryCode.code.sqlEquals($_itemColumn<int>('code')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _scheduledTransactionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ExpenseCategoriesTableFilterComposer
@@ -6948,6 +8192,16 @@ class $$ExpenseCategoriesTableFilterComposer
 
   ColumnFilters<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isCollection => $composableBuilder(
+    column: $table.isCollection,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7049,6 +8303,32 @@ class $$ExpenseCategoriesTableFilterComposer
         );
     return f(composer);
   }
+
+  Expression<bool> scheduledTransactionsRefs(
+    Expression<bool> Function($$ScheduledTransactionsTableFilterComposer f) f,
+  ) {
+    final $$ScheduledTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.categoryCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ExpenseCategoriesTableOrderingComposer
@@ -7077,6 +8357,16 @@ class $$ExpenseCategoriesTableOrderingComposer
 
   ColumnOrderings<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isCollection => $composableBuilder(
+    column: $table.isCollection,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -7124,6 +8414,16 @@ class $$ExpenseCategoriesTableAnnotationComposer
 
   GeneratedColumn<bool> get isDefault =>
       $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<bool> get isCollection => $composableBuilder(
+    column: $table.isCollection,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => column,
+  );
 
   $$UsersTableAnnotationComposer get userCode {
     final $$UsersTableAnnotationComposer composer = $composerBuilder(
@@ -7224,6 +8524,32 @@ class $$ExpenseCategoriesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> scheduledTransactionsRefs<T extends Object>(
+    Expression<T> Function($$ScheduledTransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduledTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.categoryCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ExpenseCategoriesTableTableManager
@@ -7244,6 +8570,7 @@ class $$ExpenseCategoriesTableTableManager
             bool expenseSubcategoriesRefs,
             bool expensesRefs,
             bool recurringTransactionsRefs,
+            bool scheduledTransactionsRefs,
           })
         > {
   $$ExpenseCategoriesTableTableManager(
@@ -7269,12 +8596,16 @@ class $$ExpenseCategoriesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<int> colorHex = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
+                Value<bool> isCollection = const Value.absent(),
+                Value<bool> isArchived = const Value.absent(),
               }) => ExpenseCategoriesCompanion(
                 code: code,
                 userCode: userCode,
                 name: name,
                 colorHex: colorHex,
                 isDefault: isDefault,
+                isCollection: isCollection,
+                isArchived: isArchived,
               ),
           createCompanionCallback:
               ({
@@ -7283,12 +8614,16 @@ class $$ExpenseCategoriesTableTableManager
                 required String name,
                 required int colorHex,
                 Value<bool> isDefault = const Value.absent(),
+                Value<bool> isCollection = const Value.absent(),
+                Value<bool> isArchived = const Value.absent(),
               }) => ExpenseCategoriesCompanion.insert(
                 code: code,
                 userCode: userCode,
                 name: name,
                 colorHex: colorHex,
                 isDefault: isDefault,
+                isCollection: isCollection,
+                isArchived: isArchived,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7304,6 +8639,7 @@ class $$ExpenseCategoriesTableTableManager
                 expenseSubcategoriesRefs = false,
                 expensesRefs = false,
                 recurringTransactionsRefs = false,
+                scheduledTransactionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7311,6 +8647,7 @@ class $$ExpenseCategoriesTableTableManager
                     if (expenseSubcategoriesRefs) db.expenseSubcategories,
                     if (expensesRefs) db.expenses,
                     if (recurringTransactionsRefs) db.recurringTransactions,
+                    if (scheduledTransactionsRefs) db.scheduledTransactions,
                   ],
                   addJoins:
                       <
@@ -7408,6 +8745,26 @@ class $$ExpenseCategoriesTableTableManager
                           referencedColumn: 'category_code',
                           typedResults: items,
                         ),
+                      if (scheduledTransactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ExpenseCategory,
+                          $ExpenseCategoriesTable,
+                          ScheduledTransaction,
+                          $ScheduledTransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExpenseCategoriesTableReferences
+                              ._scheduledTransactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExpenseCategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTransactionsRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'category_code',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7433,6 +8790,7 @@ typedef $$ExpenseCategoriesTableProcessedTableManager =
         bool expenseSubcategoriesRefs,
         bool expensesRefs,
         bool recurringTransactionsRefs,
+        bool scheduledTransactionsRefs,
       })
     >;
 typedef $$ExpenseSubcategoriesTableCreateCompanionBuilder =
@@ -7527,6 +8885,36 @@ final class $$ExpenseSubcategoriesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $ScheduledTransactionsTable,
+    List<ScheduledTransaction>
+  >
+  _scheduledTransactionsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.scheduledTransactions,
+    aliasName:
+        'expense_subcategories__code__scheduled_transactions__subcategory_code',
+  );
+
+  $$ScheduledTransactionsTableProcessedTableManager
+  get scheduledTransactionsRefs {
+    final manager =
+        $$ScheduledTransactionsTableTableManager(
+          $_db,
+          $_db.scheduledTransactions,
+        ).filter(
+          (f) => f.subcategoryCode.code.sqlEquals($_itemColumn<int>('code')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _scheduledTransactionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ExpenseSubcategoriesTableFilterComposer
@@ -7613,6 +9001,32 @@ class $$ExpenseSubcategoriesTableFilterComposer
               }) => $$RecurringTransactionsTableFilterComposer(
                 $db: $db,
                 $table: $db.recurringTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> scheduledTransactionsRefs(
+    Expression<bool> Function($$ScheduledTransactionsTableFilterComposer f) f,
+  ) {
+    final $$ScheduledTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.subcategoryCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -7755,6 +9169,32 @@ class $$ExpenseSubcategoriesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> scheduledTransactionsRefs<T extends Object>(
+    Expression<T> Function($$ScheduledTransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduledTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.subcategoryCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ExpenseSubcategoriesTableTableManager
@@ -7774,6 +9214,7 @@ class $$ExpenseSubcategoriesTableTableManager
             bool categoryCode,
             bool expensesRefs,
             bool recurringTransactionsRefs,
+            bool scheduledTransactionsRefs,
           })
         > {
   $$ExpenseSubcategoriesTableTableManager(
@@ -7830,12 +9271,14 @@ class $$ExpenseSubcategoriesTableTableManager
                 categoryCode = false,
                 expensesRefs = false,
                 recurringTransactionsRefs = false,
+                scheduledTransactionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (expensesRefs) db.expenses,
                     if (recurringTransactionsRefs) db.recurringTransactions,
+                    if (scheduledTransactionsRefs) db.scheduledTransactions,
                   ],
                   addJoins:
                       <
@@ -7913,6 +9356,26 @@ class $$ExpenseSubcategoriesTableTableManager
                           referencedColumn: 'subcategory_code',
                           typedResults: items,
                         ),
+                      if (scheduledTransactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ExpenseSubcategory,
+                          $ExpenseSubcategoriesTable,
+                          ScheduledTransaction,
+                          $ScheduledTransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExpenseSubcategoriesTableReferences
+                              ._scheduledTransactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExpenseSubcategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTransactionsRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'subcategory_code',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7937,6 +9400,7 @@ typedef $$ExpenseSubcategoriesTableProcessedTableManager =
         bool categoryCode,
         bool expensesRefs,
         bool recurringTransactionsRefs,
+        bool scheduledTransactionsRefs,
       })
     >;
 typedef $$FinancialInstitutionsTableCreateCompanionBuilder =
@@ -9765,6 +11229,35 @@ final class $$CreditCardsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $ScheduledTransactionsTable,
+    List<ScheduledTransaction>
+  >
+  _scheduledTransactionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduledTransactions,
+        aliasName:
+            'credit_cards__code__scheduled_transactions__credit_card_code',
+      );
+
+  $$ScheduledTransactionsTableProcessedTableManager
+  get scheduledTransactionsRefs {
+    final manager =
+        $$ScheduledTransactionsTableTableManager(
+          $_db,
+          $_db.scheduledTransactions,
+        ).filter(
+          (f) => f.creditCardCode.code.sqlEquals($_itemColumn<int>('code')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _scheduledTransactionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CreditCardsTableFilterComposer
@@ -9876,6 +11369,32 @@ class $$CreditCardsTableFilterComposer
               }) => $$RecurringTransactionsTableFilterComposer(
                 $db: $db,
                 $table: $db.recurringTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> scheduledTransactionsRefs(
+    Expression<bool> Function($$ScheduledTransactionsTableFilterComposer f) f,
+  ) {
+    final $$ScheduledTransactionsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.creditCardCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableFilterComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -10063,6 +11582,32 @@ class $$CreditCardsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> scheduledTransactionsRefs<T extends Object>(
+    Expression<T> Function($$ScheduledTransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduledTransactionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.code,
+          referencedTable: $db.scheduledTransactions,
+          getReferencedColumn: (t) => t.creditCardCode,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduledTransactionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduledTransactions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CreditCardsTableTableManager
@@ -10082,6 +11627,7 @@ class $$CreditCardsTableTableManager
             bool userCode,
             bool invoicesRefs,
             bool recurringTransactionsRefs,
+            bool scheduledTransactionsRefs,
           })
         > {
   $$CreditCardsTableTableManager(_$AppDatabase db, $CreditCardsTable table)
@@ -10148,12 +11694,14 @@ class $$CreditCardsTableTableManager
                 userCode = false,
                 invoicesRefs = false,
                 recurringTransactionsRefs = false,
+                scheduledTransactionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (invoicesRefs) db.invoices,
                     if (recurringTransactionsRefs) db.recurringTransactions,
+                    if (scheduledTransactionsRefs) db.scheduledTransactions,
                   ],
                   addJoins:
                       <
@@ -10231,6 +11779,26 @@ class $$CreditCardsTableTableManager
                           referencedColumn: 'credit_card_code',
                           typedResults: items,
                         ),
+                      if (scheduledTransactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CreditCard,
+                          $CreditCardsTable,
+                          ScheduledTransaction,
+                          $ScheduledTransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CreditCardsTableReferences
+                              ._scheduledTransactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CreditCardsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledTransactionsRefs,
+                          currentColumn: 'code',
+                          referencedColumn: 'credit_card_code',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10255,6 +11823,7 @@ typedef $$CreditCardsTableProcessedTableManager =
         bool userCode,
         bool invoicesRefs,
         bool recurringTransactionsRefs,
+        bool scheduledTransactionsRefs,
       })
     >;
 typedef $$InvoicesTableCreateCompanionBuilder =
@@ -12208,6 +13777,857 @@ typedef $$RecurringTransactionsTableProcessedTableManager =
         bool creditCardCode,
       })
     >;
+typedef $$ScheduledTransactionsTableCreateCompanionBuilder =
+    ScheduledTransactionsCompanion Function({
+      Value<int> code,
+      required int userCode,
+      required RecurringKind kind,
+      required String title,
+      required int valueCents,
+      required DateTime scheduledDate,
+      Value<bool> executed,
+      Value<DateTime?> executedAt,
+      Value<int?> categoryCode,
+      Value<int?> subcategoryCode,
+      Value<PaymentMethod?> paymentMethod,
+      Value<int?> creditCardCode,
+      Value<int> installments,
+      Value<String> institution,
+      Value<String?> source,
+      Value<String?> incomeType,
+    });
+typedef $$ScheduledTransactionsTableUpdateCompanionBuilder =
+    ScheduledTransactionsCompanion Function({
+      Value<int> code,
+      Value<int> userCode,
+      Value<RecurringKind> kind,
+      Value<String> title,
+      Value<int> valueCents,
+      Value<DateTime> scheduledDate,
+      Value<bool> executed,
+      Value<DateTime?> executedAt,
+      Value<int?> categoryCode,
+      Value<int?> subcategoryCode,
+      Value<PaymentMethod?> paymentMethod,
+      Value<int?> creditCardCode,
+      Value<int> installments,
+      Value<String> institution,
+      Value<String?> source,
+      Value<String?> incomeType,
+    });
+
+final class $$ScheduledTransactionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ScheduledTransactionsTable,
+          ScheduledTransaction
+        > {
+  $$ScheduledTransactionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $UsersTable _userCodeTable(_$AppDatabase db) =>
+      db.users.createAlias('scheduled_transactions__user_code__users__code');
+
+  $$UsersTableProcessedTableManager get userCode {
+    final $_column = $_itemColumn<int>('user_code')!;
+
+    final manager = $$UsersTableTableManager(
+      $_db,
+      $_db.users,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_userCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ExpenseCategoriesTable _categoryCodeTable(_$AppDatabase db) =>
+      db.expenseCategories.createAlias(
+        'scheduled_transactions__category_code__expense_categories__code',
+      );
+
+  $$ExpenseCategoriesTableProcessedTableManager? get categoryCode {
+    final $_column = $_itemColumn<int>('category_code');
+    if ($_column == null) return null;
+    final manager = $$ExpenseCategoriesTableTableManager(
+      $_db,
+      $_db.expenseCategories,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ExpenseSubcategoriesTable _subcategoryCodeTable(_$AppDatabase db) =>
+      db.expenseSubcategories.createAlias(
+        'scheduled_transactions__subcategory_code__expense_subcategories__code',
+      );
+
+  $$ExpenseSubcategoriesTableProcessedTableManager? get subcategoryCode {
+    final $_column = $_itemColumn<int>('subcategory_code');
+    if ($_column == null) return null;
+    final manager = $$ExpenseSubcategoriesTableTableManager(
+      $_db,
+      $_db.expenseSubcategories,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_subcategoryCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CreditCardsTable _creditCardCodeTable(_$AppDatabase db) =>
+      db.creditCards.createAlias(
+        'scheduled_transactions__credit_card_code__credit_cards__code',
+      );
+
+  $$CreditCardsTableProcessedTableManager? get creditCardCode {
+    final $_column = $_itemColumn<int>('credit_card_code');
+    if ($_column == null) return null;
+    final manager = $$CreditCardsTableTableManager(
+      $_db,
+      $_db.creditCards,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_creditCardCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ScheduledTransactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduledTransactionsTable> {
+  $$ScheduledTransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<RecurringKind, RecurringKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get valueCents => $composableBuilder(
+    column: $table.valueCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get executed => $composableBuilder(
+    column: $table.executed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get executedAt => $composableBuilder(
+    column: $table.executedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PaymentMethod?, PaymentMethod, String>
+  get paymentMethod => $composableBuilder(
+    column: $table.paymentMethod,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get incomeType => $composableBuilder(
+    column: $table.incomeType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$UsersTableFilterComposer get userCode {
+    final $$UsersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableFilterComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpenseCategoriesTableFilterComposer get categoryCode {
+    final $$ExpenseCategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryCode,
+      referencedTable: $db.expenseCategories,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpenseCategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.expenseCategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpenseSubcategoriesTableFilterComposer get subcategoryCode {
+    final $$ExpenseSubcategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.subcategoryCode,
+      referencedTable: $db.expenseSubcategories,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpenseSubcategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.expenseSubcategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CreditCardsTableFilterComposer get creditCardCode {
+    final $$CreditCardsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditCardCode,
+      referencedTable: $db.creditCards,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditCardsTableFilterComposer(
+            $db: $db,
+            $table: $db.creditCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledTransactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduledTransactionsTable> {
+  $$ScheduledTransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get valueCents => $composableBuilder(
+    column: $table.valueCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get executed => $composableBuilder(
+    column: $table.executed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get executedAt => $composableBuilder(
+    column: $table.executedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get paymentMethod => $composableBuilder(
+    column: $table.paymentMethod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get incomeType => $composableBuilder(
+    column: $table.incomeType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$UsersTableOrderingComposer get userCode {
+    final $$UsersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableOrderingComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpenseCategoriesTableOrderingComposer get categoryCode {
+    final $$ExpenseCategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryCode,
+      referencedTable: $db.expenseCategories,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpenseCategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.expenseCategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpenseSubcategoriesTableOrderingComposer get subcategoryCode {
+    final $$ExpenseSubcategoriesTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.subcategoryCode,
+          referencedTable: $db.expenseSubcategories,
+          getReferencedColumn: (t) => t.code,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpenseSubcategoriesTableOrderingComposer(
+                $db: $db,
+                $table: $db.expenseSubcategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CreditCardsTableOrderingComposer get creditCardCode {
+    final $$CreditCardsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditCardCode,
+      referencedTable: $db.creditCards,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditCardsTableOrderingComposer(
+            $db: $db,
+            $table: $db.creditCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledTransactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduledTransactionsTable> {
+  $$ScheduledTransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<RecurringKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get valueCents => $composableBuilder(
+    column: $table.valueCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get executed =>
+      $composableBuilder(column: $table.executed, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get executedAt => $composableBuilder(
+    column: $table.executedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<PaymentMethod?, String> get paymentMethod =>
+      $composableBuilder(
+        column: $table.paymentMethod,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get incomeType => $composableBuilder(
+    column: $table.incomeType,
+    builder: (column) => column,
+  );
+
+  $$UsersTableAnnotationComposer get userCode {
+    final $$UsersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userCode,
+      referencedTable: $db.users,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UsersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.users,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ExpenseCategoriesTableAnnotationComposer get categoryCode {
+    final $$ExpenseCategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.categoryCode,
+          referencedTable: $db.expenseCategories,
+          getReferencedColumn: (t) => t.code,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpenseCategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expenseCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$ExpenseSubcategoriesTableAnnotationComposer get subcategoryCode {
+    final $$ExpenseSubcategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.subcategoryCode,
+          referencedTable: $db.expenseSubcategories,
+          getReferencedColumn: (t) => t.code,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpenseSubcategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expenseSubcategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CreditCardsTableAnnotationComposer get creditCardCode {
+    final $$CreditCardsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditCardCode,
+      referencedTable: $db.creditCards,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditCardsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledTransactionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScheduledTransactionsTable,
+          ScheduledTransaction,
+          $$ScheduledTransactionsTableFilterComposer,
+          $$ScheduledTransactionsTableOrderingComposer,
+          $$ScheduledTransactionsTableAnnotationComposer,
+          $$ScheduledTransactionsTableCreateCompanionBuilder,
+          $$ScheduledTransactionsTableUpdateCompanionBuilder,
+          (ScheduledTransaction, $$ScheduledTransactionsTableReferences),
+          ScheduledTransaction,
+          PrefetchHooks Function({
+            bool userCode,
+            bool categoryCode,
+            bool subcategoryCode,
+            bool creditCardCode,
+          })
+        > {
+  $$ScheduledTransactionsTableTableManager(
+    _$AppDatabase db,
+    $ScheduledTransactionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScheduledTransactionsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ScheduledTransactionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ScheduledTransactionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                Value<int> userCode = const Value.absent(),
+                Value<RecurringKind> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> valueCents = const Value.absent(),
+                Value<DateTime> scheduledDate = const Value.absent(),
+                Value<bool> executed = const Value.absent(),
+                Value<DateTime?> executedAt = const Value.absent(),
+                Value<int?> categoryCode = const Value.absent(),
+                Value<int?> subcategoryCode = const Value.absent(),
+                Value<PaymentMethod?> paymentMethod = const Value.absent(),
+                Value<int?> creditCardCode = const Value.absent(),
+                Value<int> installments = const Value.absent(),
+                Value<String> institution = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<String?> incomeType = const Value.absent(),
+              }) => ScheduledTransactionsCompanion(
+                code: code,
+                userCode: userCode,
+                kind: kind,
+                title: title,
+                valueCents: valueCents,
+                scheduledDate: scheduledDate,
+                executed: executed,
+                executedAt: executedAt,
+                categoryCode: categoryCode,
+                subcategoryCode: subcategoryCode,
+                paymentMethod: paymentMethod,
+                creditCardCode: creditCardCode,
+                installments: installments,
+                institution: institution,
+                source: source,
+                incomeType: incomeType,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> code = const Value.absent(),
+                required int userCode,
+                required RecurringKind kind,
+                required String title,
+                required int valueCents,
+                required DateTime scheduledDate,
+                Value<bool> executed = const Value.absent(),
+                Value<DateTime?> executedAt = const Value.absent(),
+                Value<int?> categoryCode = const Value.absent(),
+                Value<int?> subcategoryCode = const Value.absent(),
+                Value<PaymentMethod?> paymentMethod = const Value.absent(),
+                Value<int?> creditCardCode = const Value.absent(),
+                Value<int> installments = const Value.absent(),
+                Value<String> institution = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<String?> incomeType = const Value.absent(),
+              }) => ScheduledTransactionsCompanion.insert(
+                code: code,
+                userCode: userCode,
+                kind: kind,
+                title: title,
+                valueCents: valueCents,
+                scheduledDate: scheduledDate,
+                executed: executed,
+                executedAt: executedAt,
+                categoryCode: categoryCode,
+                subcategoryCode: subcategoryCode,
+                paymentMethod: paymentMethod,
+                creditCardCode: creditCardCode,
+                installments: installments,
+                institution: institution,
+                source: source,
+                incomeType: incomeType,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ScheduledTransactionsTable,
+                    ScheduledTransaction
+                  >(table),
+                  $$ScheduledTransactionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                userCode = false,
+                categoryCode = false,
+                subcategoryCode = false,
+                creditCardCode = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (userCode) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.userCode,
+                                    referencedTable:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._userCodeTable(db),
+                                    referencedColumn:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._userCodeTable(db)
+                                            .code,
+                                  )
+                                  as T;
+                        }
+                        if (categoryCode) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.categoryCode,
+                                    referencedTable:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._categoryCodeTable(db),
+                                    referencedColumn:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._categoryCodeTable(db)
+                                            .code,
+                                  )
+                                  as T;
+                        }
+                        if (subcategoryCode) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.subcategoryCode,
+                                    referencedTable:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._subcategoryCodeTable(db),
+                                    referencedColumn:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._subcategoryCodeTable(db)
+                                            .code,
+                                  )
+                                  as T;
+                        }
+                        if (creditCardCode) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.creditCardCode,
+                                    referencedTable:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._creditCardCodeTable(db),
+                                    referencedColumn:
+                                        $$ScheduledTransactionsTableReferences
+                                            ._creditCardCodeTable(db)
+                                            .code,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$ScheduledTransactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScheduledTransactionsTable,
+      ScheduledTransaction,
+      $$ScheduledTransactionsTableFilterComposer,
+      $$ScheduledTransactionsTableOrderingComposer,
+      $$ScheduledTransactionsTableAnnotationComposer,
+      $$ScheduledTransactionsTableCreateCompanionBuilder,
+      $$ScheduledTransactionsTableUpdateCompanionBuilder,
+      (ScheduledTransaction, $$ScheduledTransactionsTableReferences),
+      ScheduledTransaction,
+      PrefetchHooks Function({
+        bool userCode,
+        bool categoryCode,
+        bool subcategoryCode,
+        bool creditCardCode,
+      })
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12236,4 +14656,6 @@ class $AppDatabaseManager {
       $$ExpensesTableTableManager(_db, _db.expenses);
   $$RecurringTransactionsTableTableManager get recurringTransactions =>
       $$RecurringTransactionsTableTableManager(_db, _db.recurringTransactions);
+  $$ScheduledTransactionsTableTableManager get scheduledTransactions =>
+      $$ScheduledTransactionsTableTableManager(_db, _db.scheduledTransactions);
 }

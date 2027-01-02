@@ -179,6 +179,10 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
 
   /// Registra uma despesa aplicando a regra automática de alocação em fatura
   /// quando `paymentMethod == PaymentMethod.creditCard`.
+  ///
+  /// Quando `installments > 1` no cartão de crédito, divide o valor total em
+  /// centavos inteiros sem erro de arredondamento e aloca cada parcela na
+  /// fatura mensal consecutiva correspondente.
   Future<int> addExpense({
     required int userCode,
     required String type,
@@ -189,10 +193,74 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     int? categoryCode,
     int? subcategoryCode,
     String institution = '',
+    int installments = 1,
   }) {
     _assertPositiveCents(valueCents);
+    if (installments < 1) {
+      throw ArgumentError.value(
+        installments,
+        'installments',
+        'O número de parcelas deve ser no mínimo 1.',
+      );
+    }
 
     return transaction(() async {
+      if (paymentMethod == PaymentMethod.creditCard && installments > 1) {
+        if (creditCardCode == null) {
+          throw ArgumentError(
+            'creditCardCode é obrigatório quando o método de pagamento é credit_card.',
+          );
+        }
+        final card = await (select(creditCards)
+              ..where((tbl) => tbl.code.equals(creditCardCode)))
+            .getSingleOrNull();
+        if (card == null) {
+          throw StateError('Cartão de crédito ($creditCardCode) não encontrado.');
+        }
+
+        final firstPeriod = InvoicePeriod.fromPurchaseDate(
+          purchaseDate: date,
+          closingDay: card.closingDay,
+        );
+        final baseCents = valueCents ~/ installments;
+        final remainder = valueCents % installments;
+        final cleanType = type.trim();
+
+        var firstInsertedCode = 0;
+        for (var i = 0; i < installments; i++) {
+          final totalMonths = (firstPeriod.year * 12) + (firstPeriod.month - 1) + i;
+          final targetYear = totalMonths ~/ 12;
+          final targetMonth = (totalMonths % 12) + 1;
+
+          final invoiceCode = await _ensureInvoiceForPeriod(
+            creditCardCode: card.code,
+            referenceMonth: targetMonth,
+            referenceYear: targetYear,
+          );
+
+          final parcelCents = baseCents + (i < remainder ? 1 : 0);
+          final parcelDate = _addMonthsClamped(date, i);
+
+          final inserted = await into(expenses).insert(
+            ExpensesCompanion.insert(
+              userCode: userCode,
+              type: '$cleanType (${i + 1}/$installments)',
+              valueCents: parcelCents,
+              date: parcelDate,
+              paymentMethod: paymentMethod,
+              invoiceCode: Value(invoiceCode),
+              categoryCode: Value(categoryCode),
+              subcategoryCode: Value(subcategoryCode),
+              institution: Value(card.institution.trim()),
+            ),
+          );
+          if (i == 0) {
+            firstInsertedCode = inserted;
+          }
+        }
+        return firstInsertedCode;
+      }
+
       final resolvedInvoiceCode = await _resolveInvoiceCodeForExpense(
         date: date,
         paymentMethod: paymentMethod,
@@ -233,6 +301,13 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     String institution = '',
   }) async {
     _assertPositiveCents(valueCents);
+    final existing = await getExpenseByCode(code);
+    if (existing != null &&
+        await db.categoriesDao.isCategoryArchived(existing.categoryCode)) {
+      throw StateError(
+        'Despesas de uma coleção arquivada são somente leitura.',
+      );
+    }
 
     await transaction(() async {
       final resolvedInvoiceCode = await _resolveInvoiceCodeForExpense(
@@ -278,7 +353,14 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     return fallback.trim();
   }
 
-  Future<int> deleteExpense(int code) {
+  Future<int> deleteExpense(int code) async {
+    final existing = await getExpenseByCode(code);
+    if (existing != null &&
+        await db.categoriesDao.isCategoryArchived(existing.categoryCode)) {
+      throw StateError(
+        'Despesas de uma coleção arquivada são somente leitura.',
+      );
+    }
     return (delete(expenses)..where((tbl) => tbl.code.equals(code))).go();
   }
 
@@ -302,7 +384,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     int userCode, {
     int? limit,
   }) {
-    const sql = '''
+    final sql = '''
       SELECT
         'income' AS kind,
         code AS entity_code,
@@ -363,15 +445,19 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
       WHERE user_code = ?
 
       ORDER BY date DESC, entity_code DESC
+      ${limit != null ? 'LIMIT ?' : ''}
     ''';
+
+    final variables = <Variable<Object>>[
+      Variable.withInt(userCode),
+      Variable.withInt(userCode),
+      Variable.withInt(userCode),
+      if (limit != null) Variable.withInt(limit),
+    ];
 
     return customSelect(
       sql,
-      variables: [
-        Variable.withInt(userCode),
-        Variable.withInt(userCode),
-        Variable.withInt(userCode),
-      ],
+      variables: variables,
       readsFrom: {
         incomes,
         expenses,
@@ -381,7 +467,7 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
         creditCards,
       },
     ).watch().map((rows) {
-      final mapped = rows.map((row) {
+      return rows.map((row) {
         final rawKind = row.read<String>('kind');
         final rawMethod = row.readNullable<String>('payment_method');
         final method =
@@ -415,11 +501,6 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
           institution: rawInstitution.isEmpty ? null : rawInstitution,
         );
       }).toList();
-
-      if (limit != null && mapped.length > limit) {
-        return mapped.sublist(0, limit);
-      }
-      return mapped;
     });
   }
 
@@ -428,21 +509,29 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     int userCode, {
     int months = 6,
   }) {
+    final now = DateTime.now();
+    final startWindow = DateTime(now.year, now.month - (months - 1), 1);
+
     const sql = '''
-      SELECT 'income' AS kind, value_cents, date FROM incomes WHERE user_code = ?
+      SELECT 'income' AS kind, value_cents, date
+      FROM incomes
+      WHERE user_code = ? AND date >= ?
       UNION ALL
-      SELECT 'expense' AS kind, value_cents, date FROM expenses WHERE user_code = ?
+      SELECT 'expense' AS kind, value_cents, date
+      FROM expenses
+      WHERE user_code = ? AND date >= ?
     ''';
 
     return customSelect(
       sql,
       variables: [
         Variable.withInt(userCode),
+        Variable.withDateTime(startWindow),
         Variable.withInt(userCode),
+        Variable.withDateTime(startWindow),
       ],
       readsFrom: {incomes, expenses},
     ).watch().map((rows) {
-      final now = DateTime.now();
       final periods = <({int year, int month})>[];
       for (var i = months - 1; i >= 0; i--) {
         final d = DateTime(now.year, now.month - i, 1);
@@ -482,29 +571,32 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     required int month,
     required int year,
   }) {
+    final startOfMonth = DateTime(year, month, 1);
+    final startOfNextMonth = DateTime(year, month + 1, 1);
+
     const sql = '''
       SELECT
         COALESCE(c.name, e.type) AS category_name,
         COALESCE(c.color_hex, 0xFF3B82C4) AS color_hex,
-        e.value_cents AS value_cents,
-        e.date AS date
+        e.value_cents AS value_cents
       FROM expenses e
       LEFT JOIN expense_categories c ON c.code = e.category_code
-      WHERE e.user_code = ?
+      WHERE e.user_code = ? AND e.date >= ? AND e.date < ?
     ''';
 
     return customSelect(
       sql,
-      variables: [Variable.withInt(userCode)],
+      variables: [
+        Variable.withInt(userCode),
+        Variable.withDateTime(startOfMonth),
+        Variable.withDateTime(startOfNextMonth),
+      ],
       readsFrom: {expenses, expenseCategories},
     ).watch().map((rows) {
       final totals = <String, ({int cents, int colorHex})>{};
       var grandTotal = 0;
 
       for (final row in rows) {
-        final dt = row.read<DateTime>('date');
-        if (dt.month != month || dt.year != year) continue;
-
         final rawName = row.read<String>('category_name');
         final cleanName = rawName.split(' • ').first.trim();
         final colorHex = row.read<int>('color_hex');
@@ -542,28 +634,31 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     required int month,
     required int year,
   }) {
+    final startOfMonth = DateTime(year, month, 1);
+    final startOfNextMonth = DateTime(year, month + 1, 1);
+
     const sql = '''
       SELECT
         type AS category_name,
         color_hex AS color_hex,
-        value_cents AS value_cents,
-        date AS date
+        value_cents AS value_cents
       FROM incomes
-      WHERE user_code = ?
+      WHERE user_code = ? AND date >= ? AND date < ?
     ''';
 
     return customSelect(
       sql,
-      variables: [Variable.withInt(userCode)],
+      variables: [
+        Variable.withInt(userCode),
+        Variable.withDateTime(startOfMonth),
+        Variable.withDateTime(startOfNextMonth),
+      ],
       readsFrom: {incomes},
     ).watch().map((rows) {
       final totals = <String, ({int cents, int colorHex})>{};
       var grandTotal = 0;
 
       for (final row in rows) {
-        final dt = row.read<DateTime>('date');
-        if (dt.month != month || dt.year != year) continue;
-
         final name = row.read<String>('category_name').trim();
         final colorHex = row.read<int>('color_hex');
         final cents = row.read<int>('value_cents');
@@ -594,6 +689,99 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// Lista despesas pertencentes a uma coleção específica (`categoryCode`),
+  /// de forma global (`month == null`) ou mensal (`month` e `year` informados).
+  Stream<List<Expense>> watchExpensesForCollection(
+    int collectionCode, {
+    int? month,
+    int? year,
+  }) {
+    final query = select(expenses)
+      ..where((tbl) {
+        final byCollection = tbl.categoryCode.equals(collectionCode);
+        if (month != null && year != null) {
+          final start = DateTime(year, month, 1);
+          final end = DateTime(year, month + 1, 1);
+          return byCollection &
+              tbl.date.isBiggerOrEqualValue(start) &
+              tbl.date.isSmallerThanValue(end);
+        }
+        return byCollection;
+      })
+      ..orderBy([
+        (tbl) => OrderingTerm.desc(tbl.date),
+        (tbl) => OrderingTerm.desc(tbl.code),
+      ]);
+    return query.watch();
+  }
+
+  /// Gráfico de despesas de uma coleção agrupadas pelas categorias exclusivas
+  /// da coleção (armazenadas em `ExpenseSubcategories`), global ou mensal.
+  Stream<List<ExpenseCategorySlice>> watchCollectionBreakdown(
+    int collectionCode, {
+    int? month,
+    int? year,
+  }) {
+    const subPalette = [
+      0xFF6A28B3,
+      0xFFC8286B,
+      0xFF1565C0,
+      0xFF00897B,
+      0xFFE67E22,
+      0xFF283593,
+      0xFF558B2F,
+      0xFFAD1457,
+      0xFF0277BD,
+      0xFF6D4C41,
+    ];
+
+    final hasMonthFilter = month != null && year != null;
+    final dateFilter = hasMonthFilter ? 'AND e.date >= ? AND e.date < ?' : '';
+    final sql = '''
+      SELECT
+        COALESCE(s.name, 'Geral') AS sub_name,
+        COALESCE(SUM(e.value_cents), 0) AS total_cents
+      FROM expenses e
+      LEFT JOIN expense_subcategories s ON s.code = e.subcategory_code
+      WHERE e.category_code = ? $dateFilter
+      GROUP BY COALESCE(s.name, 'Geral')
+      ORDER BY total_cents DESC
+    ''';
+
+    final variables = <Variable<Object>>[
+      Variable.withInt(collectionCode),
+      if (hasMonthFilter) ...[
+        Variable.withDateTime(DateTime(year, month, 1)),
+        Variable.withDateTime(DateTime(year, month + 1, 1)),
+      ],
+    ];
+
+    return customSelect(
+      sql,
+      variables: variables,
+      readsFrom: {expenses, expenseSubcategories},
+    ).watch().map((rows) {
+      final grandTotal = rows.fold<int>(
+        0,
+        (acc, row) => acc + row.read<int>('total_cents'),
+      );
+      if (grandTotal <= 0) {
+        return const <ExpenseCategorySlice>[];
+      }
+      return List.generate(rows.length, (index) {
+        final row = rows[index];
+        final name = row.read<String>('sub_name');
+        final cents = row.read<int>('total_cents');
+        return ExpenseCategorySlice(
+          name: name,
+          colorHex: subPalette[index % subPalette.length],
+          totalCents: cents,
+          percentage: (cents * 100.0) / grandTotal,
+        );
+      });
+    });
+  }
+
   Future<int?> _resolveInvoiceCodeForExpense({
     required DateTime date,
     required PaymentMethod paymentMethod,
@@ -621,12 +809,24 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
       closingDay: card.closingDay,
     );
 
+    return _ensureInvoiceForPeriod(
+      creditCardCode: card.code,
+      referenceMonth: targetPeriod.month,
+      referenceYear: targetPeriod.year,
+    );
+  }
+
+  Future<int> _ensureInvoiceForPeriod({
+    required int creditCardCode,
+    required int referenceMonth,
+    required int referenceYear,
+  }) async {
     final existingInvoice = await (select(invoices)
           ..where(
             (tbl) =>
-                tbl.creditCardCode.equals(card.code) &
-                tbl.referenceMonth.equals(targetPeriod.month) &
-                tbl.referenceYear.equals(targetPeriod.year),
+                tbl.creditCardCode.equals(creditCardCode) &
+                tbl.referenceMonth.equals(referenceMonth) &
+                tbl.referenceYear.equals(referenceYear),
           ))
         .getSingleOrNull();
 
@@ -636,11 +836,27 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
 
     return into(invoices).insert(
       InvoicesCompanion.insert(
-        creditCardCode: card.code,
-        referenceMonth: targetPeriod.month,
-        referenceYear: targetPeriod.year,
+        creditCardCode: creditCardCode,
+        referenceMonth: referenceMonth,
+        referenceYear: referenceYear,
         status: InvoiceStatus.open,
       ),
+    );
+  }
+
+  DateTime _addMonthsClamped(DateTime date, int monthsToAdd) {
+    final totalMonths = (date.year * 12) + (date.month - 1) + monthsToAdd;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDay = DateTime(targetYear, targetMonth + 1, 0).day;
+    final clampedDay = date.day > lastDay ? lastDay : date.day;
+    return DateTime(
+      targetYear,
+      targetMonth,
+      clampedDay,
+      date.hour,
+      date.minute,
+      date.second,
     );
   }
 

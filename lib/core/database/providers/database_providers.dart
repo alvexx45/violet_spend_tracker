@@ -12,6 +12,12 @@ typedef MonthlyInvoiceQuery = ({
   int year,
 });
 
+typedef CollectionFilterQuery = ({
+  int collectionCode,
+  int? month,
+  int? year,
+});
+
 @Riverpod(keepAlive: true)
 AppDatabase appDatabase(Ref ref) {
   final db = AppDatabase();
@@ -48,7 +54,7 @@ Stream<int> availableBalanceCents(Ref ref) async* {
 Stream<List<RecentActivityItem>> recentActivities(Ref ref) async* {
   final db = ref.watch(appDatabaseProvider);
   final userCode = await ref.watch(activeUserCodeProvider.future);
-  yield* db.transactionsDao.watchRecentActivities(userCode, limit: 30);
+  yield* db.transactionsDao.watchRecentActivities(userCode, limit: 6);
 }
 
 @riverpod
@@ -106,6 +112,56 @@ Stream<List<CategoryWithSubcategories>> expenseCategoriesWithSubs(
 }
 
 @riverpod
+Stream<List<CategoryWithSubcategories>> expenseCollections(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.categoriesDao.watchCategoriesWithSubcategories(
+    userCode,
+    onlyCollections: true,
+    onlyArchived: false,
+  );
+}
+
+@riverpod
+Stream<List<CategoryWithSubcategories>> archivedExpenseCollections(
+  Ref ref,
+) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.categoriesDao.watchCategoriesWithSubcategories(
+    userCode,
+    onlyCollections: true,
+    onlyArchived: true,
+  );
+}
+
+@riverpod
+Stream<List<Expense>> collectionExpenses(
+  Ref ref,
+  CollectionFilterQuery query,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.transactionsDao.watchExpensesForCollection(
+    query.collectionCode,
+    month: query.month,
+    year: query.year,
+  );
+}
+
+@riverpod
+Stream<List<ExpenseCategorySlice>> collectionBreakdown(
+  Ref ref,
+  CollectionFilterQuery query,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.transactionsDao.watchCollectionBreakdown(
+    query.collectionCode,
+    month: query.month,
+    year: query.year,
+  );
+}
+
+@riverpod
 Stream<List<FinancialInstitution>> userInstitutions(Ref ref) async* {
   final db = ref.watch(appDatabaseProvider);
   final userCode = await ref.watch(activeUserCodeProvider.future);
@@ -126,6 +182,20 @@ Stream<List<RecurringTransaction>> pendingRecurringTransactions(
   final db = ref.watch(appDatabaseProvider);
   final userCode = await ref.watch(activeUserCodeProvider.future);
   yield* db.recurringDao.watchPending(userCode);
+}
+
+@riverpod
+Stream<List<ScheduledTransaction>> scheduledTransactions(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.scheduledDao.watchPending(userCode);
+}
+
+@riverpod
+Stream<List<ScheduledTransaction>> dueScheduledTransactions(Ref ref) async* {
+  final db = ref.watch(appDatabaseProvider);
+  final userCode = await ref.watch(activeUserCodeProvider.future);
+  yield* db.scheduledDao.watchDueTodayOrOverdue(userCode);
 }
 
 @riverpod
@@ -213,7 +283,7 @@ class ActiveNavigationTab extends _$ActiveNavigationTab {
   int build() => 0;
 
   void setTab(int index) {
-    if (index >= 0 && index <= 2) {
+    if (index >= 0 && index <= 3) {
       state = index;
     }
   }
