@@ -1,11 +1,11 @@
 {
-    "name": "violet_spend_tracker",
-    "short_name": "violet_spend_tracker",
+    "name": "Violet Finance Tracker",
+    "short_name": "Violet Finance",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#141414",
+    "description": "Controle financeiro pessoal 100% offline.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

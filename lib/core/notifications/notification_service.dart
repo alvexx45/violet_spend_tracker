@@ -15,7 +15,7 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const String _channelId = 'violet_spend_alerts_v2';
-  static const String _channelName = 'Alertas do Violet Spend';
+  static const String _channelName = 'Alertas do Violet Finance Tracker';
   static const String _channelDescription =
       'Lembretes de lançamentos recorrentes e vencimentos de faturas com toque personalizado.';
   static const String _customSoundName = 'violet_chime';
@@ -93,7 +93,7 @@ class NotificationService {
       sound: RawResourceAndroidNotificationSound(_customSoundName),
       enableVibration: true,
       icon: '@mipmap/ic_launcher',
-      ticker: 'Violet Spend',
+      ticker: 'Violet Finance Tracker',
     );
     return const NotificationDetails(android: androidDetails);
   }

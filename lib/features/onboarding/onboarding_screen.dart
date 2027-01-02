@@ -168,7 +168,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Bem-vindo ao Violet Spend',
+                        Text('Bem-vindo ao Violet Finance Tracker',
                             style: AppTypography.greeting),
                         Text(
                           '100% offline e sob seu controle.',
