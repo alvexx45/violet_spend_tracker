@@ -257,31 +257,61 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                       const SizedBox(height: 10),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(summaries.length, (index) {
-                          final isActive = index == activeIndex;
-                          final dotColor = Color(summaries[index].card.colorHex);
-                          return GestureDetector(
-                            onTap: () {
-                              _cardPageController.animateToPage(
-                                index,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                              );
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              width: isActive ? 20 : 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? dotColor
-                                    : const Color(0xFFD8DBE0),
-                                borderRadius: BorderRadius.circular(99),
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: activeIndex > 0
+                                ? () => _cardPageController.animateToPage(
+                                      activeIndex - 1,
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                    )
+                                : null,
+                            icon: const Icon(LucideIcons.chevronLeft),
+                          ),
+                          ...List.generate(summaries.length, (index) {
+                            final isActive = index == activeIndex;
+                            final dotColor =
+                                Color(summaries[index].card.colorHex);
+                            return GestureDetector(
+                              onTap: () {
+                                _cardPageController.animateToPage(
+                                  index,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 3),
+                                width: isActive ? 20 : 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: isActive
+                                      ? dotColor
+                                      : const Color(0xFFD8DBE0),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: activeIndex < summaries.length - 1
+                                ? () => _cardPageController.animateToPage(
+                                      activeIndex + 1,
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                    )
+                                : null,
+                            icon: const Icon(LucideIcons.chevronRight),
+                          ),
+                        ],
                       ),
                     ],
 

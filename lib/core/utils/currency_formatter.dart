@@ -12,6 +12,7 @@ abstract final class CurrencyFormatter {
     symbol: 'R\$',
     decimalDigits: 2,
   );
+  static final RegExp _nonDigits = RegExp(r'[^0-9]');
 
   /// Formata um valor inteiro em centavos para `R$ 1.234,56`.
   static String formatCents(
@@ -35,7 +36,7 @@ abstract final class CurrencyFormatter {
   ///
   /// Exemplo: `"R$ 1.250,90"` -> `125090`.
   static int parseDigitsToCents(String input) {
-    final digitsOnly = input.replaceAll(RegExp(r'[^0-9]'), '');
+    final digitsOnly = input.replaceAll(_nonDigits, '');
     if (digitsOnly.isEmpty) {
       return 0;
     }
@@ -55,7 +56,7 @@ class BrlCentInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    var digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    var digits = newValue.text.replaceAll(CurrencyFormatter._nonDigits, '');
     if (digits.length > maxDigits) {
       digits = digits.substring(0, maxDigits);
     }

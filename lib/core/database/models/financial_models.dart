@@ -127,15 +127,6 @@ enum ActivityKind {
   investment,
 }
 
-enum ActivityGrouping {
-  day('Dia'),
-  month('Mês'),
-  year('Ano');
-
-  const ActivityGrouping(this.label);
-  final String label;
-}
-
 /// Item unificado para exibição na lista de atividades recentes.
 class RecentActivityItem {
   const RecentActivityItem({

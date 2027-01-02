@@ -18,6 +18,7 @@ import '../../core/widgets/pill_action_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../categories/categories_sheet.dart';
 import '../recurring/recurring_screen.dart';
+import '../scheduled/scheduled_screen.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -246,18 +247,23 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             ),
           );
         },
-      ),
+      ).whenComplete(() {
+        Future<void>.delayed(const Duration(milliseconds: 400), () {
+          nameCtrl.dispose();
+          pinCtrl.dispose();
+        });
+      }),
     );
   }
 
   void _openInstitutionsManager(BuildContext context) {
+    final addController = TextEditingController();
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
         builder: (sheetContext) {
-          final addController = TextEditingController();
           return Consumer(
             builder: (context, modalRef, _) {
               final institutions =
@@ -393,7 +399,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             },
           );
         },
-      ),
+      ).whenComplete(() {
+        Future<void>.delayed(
+          const Duration(milliseconds: 400),
+          addController.dispose,
+        );
+      }),
     );
   }
 
@@ -476,6 +487,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ref.watch(expenseCategoriesWithSubsProvider).value ?? const [];
     final institutions = ref.watch(userInstitutionsProvider).value ?? const [];
     final recurring = ref.watch(recurringTransactionsProvider).value ?? const [];
+    final scheduled = ref.watch(scheduledTransactionsProvider).value ?? const [];
     final user = userAsync.value;
 
     return Scaffold(
@@ -579,6 +591,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 title: 'Despesas e receitas recorrentes',
                 subtitle: '${recurring.length} recorrências configuradas',
                 onTap: () => unawaited(RecurringScreen.open(context)),
+              ),
+              const SizedBox(height: 10),
+              _SettingsActionTile(
+                icon: LucideIcons.calendarClock,
+                title: 'Pagamentos e receitas programados',
+                subtitle: '${scheduled.length} agendamentos pendentes',
+                onTap: () => unawaited(ScheduledScreen.open(context)),
               ),
 
               const SizedBox(height: AppSpacing.sectionGap),

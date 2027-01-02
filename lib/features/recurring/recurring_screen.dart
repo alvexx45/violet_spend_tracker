@@ -86,7 +86,10 @@ class RecurringScreen extends ConsumerWidget {
 
     final parsedCents =
         CurrencyFormatter.parseDigitsToCents(amountController.text);
-    amountController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      amountController.dispose,
+    );
 
     final db = ref.read(appDatabaseProvider);
     if (action == 'confirm' && parsedCents > 0) {

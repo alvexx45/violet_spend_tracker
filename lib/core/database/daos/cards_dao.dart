@@ -376,55 +376,70 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     return InvoicePeriod(month: now.month, year: now.year);
   }
 
-  /// Lista faturas não pagas com despesas registradas para alertas de vencimento.
+  /// Lista faturas não pagas com despesas registradas em consulta única (`GROUP BY`),
+  /// evitando queries N+1.
   Stream<List<InvoiceMonthlyView>> watchPendingInvoices(int userCode) {
-    final triggerStream = customSelect(
-      'SELECT 1',
+    const sql = '''
+      SELECT
+        inv.code AS inv_code,
+        inv.credit_card_code AS inv_card_code,
+        inv.reference_month AS inv_month,
+        inv.reference_year AS inv_year,
+        inv.status AS inv_status,
+        inv.paid_at AS inv_paid_at,
+        c.code AS c_code,
+        c.user_code AS c_user_code,
+        c.name AS c_name,
+        c.institution AS c_institution,
+        c.limit_cents AS c_limit_cents,
+        c.closing_day AS c_closing_day,
+        c.due_day AS c_due_day,
+        c.color_hex AS c_color_hex,
+        COALESCE(SUM(e.value_cents), 0) AS total_cents
+      FROM invoices inv
+      INNER JOIN credit_cards c ON c.code = inv.credit_card_code
+      INNER JOIN expenses e ON e.invoice_code = inv.code
+      WHERE c.user_code = ? AND inv.status != 'paid'
+      GROUP BY inv.code
+      HAVING total_cents > 0
+      ORDER BY inv.reference_year ASC, inv.reference_month ASC
+    ''';
+
+    return customSelect(
+      sql,
+      variables: [Variable.withInt(userCode)],
       readsFrom: {creditCards, invoices, expenses},
-    ).watch();
-
-    return triggerStream.asyncMap((_) async {
-      final userCards = await (select(creditCards)
-            ..where((tbl) => tbl.userCode.equals(userCode)))
-          .get();
-      if (userCards.isEmpty) {
-        return const <InvoiceMonthlyView>[];
-      }
-
-      final cardMap = {for (final card in userCards) card.code: card};
-      final pending = await (select(invoices)
-            ..where(
-              (tbl) =>
-                  tbl.creditCardCode.isIn(cardMap.keys) &
-                  tbl.status.equalsValue(InvoiceStatus.paid).not(),
-            )
-            ..orderBy([
-              (tbl) => OrderingTerm.asc(tbl.referenceYear),
-              (tbl) => OrderingTerm.asc(tbl.referenceMonth),
-            ]))
-          .get();
-
-      final results = <InvoiceMonthlyView>[];
-      for (final inv in pending) {
-        final totalCents = await getInvoiceTotalCents(inv.code);
-        if (totalCents <= 0) {
-          continue;
-        }
-        final card = cardMap[inv.creditCardCode]!;
-        results.add(
-          InvoiceMonthlyView(
-            card: card,
-            period: InvoicePeriod(
-              month: inv.referenceMonth,
-              year: inv.referenceYear,
-            ),
-            invoice: inv,
-            totalCents: totalCents,
-            expenses: const [],
-          ),
+    ).watch().map((rows) {
+      return rows.map((row) {
+        final card = CreditCard(
+          code: row.read<int>('c_code'),
+          userCode: row.read<int>('c_user_code'),
+          name: row.read<String>('c_name'),
+          institution: row.read<String>('c_institution'),
+          limitCents: row.read<int>('c_limit_cents'),
+          closingDay: row.read<int>('c_closing_day'),
+          dueDay: row.read<int>('c_due_day'),
+          colorHex: row.read<int>('c_color_hex'),
         );
-      }
-      return results;
+        final invoice = Invoice(
+          code: row.read<int>('inv_code'),
+          creditCardCode: row.read<int>('inv_card_code'),
+          referenceMonth: row.read<int>('inv_month'),
+          referenceYear: row.read<int>('inv_year'),
+          status: InvoiceStatus.fromDb(row.read<String>('inv_status')),
+          paidAt: row.readNullable<DateTime>('inv_paid_at'),
+        );
+        return InvoiceMonthlyView(
+          card: card,
+          period: InvoicePeriod(
+            month: invoice.referenceMonth,
+            year: invoice.referenceYear,
+          ),
+          invoice: invoice,
+          totalCents: row.read<int>('total_cents'),
+          expenses: const [],
+        );
+      }).toList();
     });
   }
 

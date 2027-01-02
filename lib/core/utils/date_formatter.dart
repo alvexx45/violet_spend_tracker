@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 abstract final class DateFormatter {
   static final DateFormat _shortDate = DateFormat('dd/MM/yyyy', 'pt_BR');
   static final DateFormat _dayMonth = DateFormat('dd MMM', 'pt_BR');
-  static final DateFormat _fullDay = DateFormat("d 'de' MMMM 'de' yyyy", 'pt_BR');
   static final DateFormat _monthYear = DateFormat("MMMM 'de' yyyy", 'pt_BR');
   static final DateFormat _shortMonthYear = DateFormat('MMM/yy', 'pt_BR');
   static final DateFormat _shortMonth = DateFormat('MMM', 'pt_BR');
@@ -30,20 +29,6 @@ abstract final class DateFormatter {
       return _capitalize(_dayMonth.format(date).replaceAll('.', ''));
     }
     return _shortDate.format(date);
-  }
-
-  static String formatDayGroupHeader(DateTime date, {DateTime? now}) {
-    final reference = now ?? DateTime.now();
-    final today = DateTime(reference.year, reference.month, reference.day);
-    final target = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(target).inDays;
-    if (diff == 0) {
-      return 'Hoje • ${_shortDate.format(date)}';
-    }
-    if (diff == 1) {
-      return 'Ontem • ${_shortDate.format(date)}';
-    }
-    return _fullDay.format(date);
   }
 
   static String formatMonthYear(int month, int year) {

@@ -83,16 +83,4 @@ class UsersDao extends DatabaseAccessor<AppDatabase> with _$UsersDaoMixin {
       ),
     );
   }
-
-  Future<bool> verifyUserPassword({
-    required int userCode,
-    required String plainPassword,
-  }) async {
-    final user = await (select(users)..where((tbl) => tbl.code.equals(userCode)))
-        .getSingleOrNull();
-    if (user == null) {
-      return false;
-    }
-    return PasswordHasher.verify(plainPassword, user.password);
-  }
 }

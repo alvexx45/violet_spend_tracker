@@ -23,14 +23,4 @@ abstract final class AppColors {
 
   static const Color dangerBg = Color(0xFFFEECEE);
   static const Color dangerText = Color(0xFFC81E3A);
-
-  /// Paleta flat de apoio para fatias do gráfico de investimentos (`fl_chart`).
-  static const List<Color> chartPalette = [
-    inkBlack,
-    accentLime,
-    progressFill,
-    expenseBadgeIcon,
-    incomeBadgeIcon,
-    Color(0xFF7B61FF),
-  ];
 }
