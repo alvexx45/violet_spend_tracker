@@ -415,6 +415,18 @@ class $ExpenseCategoriesTable extends ExpenseCategories
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _institutionMeta = const VerificationMeta(
+    'institution',
+  );
+  @override
+  late final GeneratedColumn<String> institution = GeneratedColumn<String>(
+    'institution',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     code,
@@ -424,6 +436,7 @@ class $ExpenseCategoriesTable extends ExpenseCategories
     isDefault,
     isCollection,
     isArchived,
+    institution,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -488,6 +501,15 @@ class $ExpenseCategoriesTable extends ExpenseCategories
         isArchived.isAcceptableOrUnknown(data['is_archived']!, _isArchivedMeta),
       );
     }
+    if (data.containsKey('institution')) {
+      context.handle(
+        _institutionMeta,
+        institution.isAcceptableOrUnknown(
+          data['institution']!,
+          _institutionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -529,6 +551,10 @@ class $ExpenseCategoriesTable extends ExpenseCategories
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
       )!,
+      institution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}institution'],
+      )!,
     );
   }
 
@@ -553,6 +579,9 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
 
   /// Quando `true`, a coleção está arquivada e suas despesas ficam somente leitura.
   final bool isArchived;
+
+  /// Instituição financeira à qual esta coleção está vinculada (vazio para categorias padrão).
+  final String institution;
   const ExpenseCategory({
     required this.code,
     required this.userCode,
@@ -561,6 +590,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     required this.isDefault,
     required this.isCollection,
     required this.isArchived,
+    required this.institution,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -572,6 +602,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     map['is_default'] = Variable<bool>(isDefault);
     map['is_collection'] = Variable<bool>(isCollection);
     map['is_archived'] = Variable<bool>(isArchived);
+    map['institution'] = Variable<String>(institution);
     return map;
   }
 
@@ -584,6 +615,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       isDefault: Value(isDefault),
       isCollection: Value(isCollection),
       isArchived: Value(isArchived),
+      institution: Value(institution),
     );
   }
 
@@ -600,6 +632,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       isDefault: serializer.fromJson<bool>(json['isDefault']),
       isCollection: serializer.fromJson<bool>(json['isCollection']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
+      institution: serializer.fromJson<String>(json['institution']),
     );
   }
   @override
@@ -613,6 +646,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       'isDefault': serializer.toJson<bool>(isDefault),
       'isCollection': serializer.toJson<bool>(isCollection),
       'isArchived': serializer.toJson<bool>(isArchived),
+      'institution': serializer.toJson<String>(institution),
     };
   }
 
@@ -624,6 +658,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     bool? isDefault,
     bool? isCollection,
     bool? isArchived,
+    String? institution,
   }) => ExpenseCategory(
     code: code ?? this.code,
     userCode: userCode ?? this.userCode,
@@ -632,6 +667,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     isDefault: isDefault ?? this.isDefault,
     isCollection: isCollection ?? this.isCollection,
     isArchived: isArchived ?? this.isArchived,
+    institution: institution ?? this.institution,
   );
   ExpenseCategory copyWithCompanion(ExpenseCategoriesCompanion data) {
     return ExpenseCategory(
@@ -646,6 +682,9 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
+      institution: data.institution.present
+          ? data.institution.value
+          : this.institution,
     );
   }
 
@@ -658,7 +697,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
           ..write('colorHex: $colorHex, ')
           ..write('isDefault: $isDefault, ')
           ..write('isCollection: $isCollection, ')
-          ..write('isArchived: $isArchived')
+          ..write('isArchived: $isArchived, ')
+          ..write('institution: $institution')
           ..write(')'))
         .toString();
   }
@@ -672,6 +712,7 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
     isDefault,
     isCollection,
     isArchived,
+    institution,
   );
   @override
   bool operator ==(Object other) =>
@@ -683,7 +724,8 @@ class ExpenseCategory extends DataClass implements Insertable<ExpenseCategory> {
           other.colorHex == this.colorHex &&
           other.isDefault == this.isDefault &&
           other.isCollection == this.isCollection &&
-          other.isArchived == this.isArchived);
+          other.isArchived == this.isArchived &&
+          other.institution == this.institution);
 }
 
 class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
@@ -694,6 +736,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
   final Value<bool> isDefault;
   final Value<bool> isCollection;
   final Value<bool> isArchived;
+  final Value<String> institution;
   const ExpenseCategoriesCompanion({
     this.code = const Value.absent(),
     this.userCode = const Value.absent(),
@@ -702,6 +745,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     this.isDefault = const Value.absent(),
     this.isCollection = const Value.absent(),
     this.isArchived = const Value.absent(),
+    this.institution = const Value.absent(),
   });
   ExpenseCategoriesCompanion.insert({
     this.code = const Value.absent(),
@@ -711,6 +755,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     this.isDefault = const Value.absent(),
     this.isCollection = const Value.absent(),
     this.isArchived = const Value.absent(),
+    this.institution = const Value.absent(),
   }) : userCode = Value(userCode),
        name = Value(name),
        colorHex = Value(colorHex);
@@ -722,6 +767,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     Expression<bool>? isDefault,
     Expression<bool>? isCollection,
     Expression<bool>? isArchived,
+    Expression<String>? institution,
   }) {
     return RawValuesInsertable({
       if (code != null) 'code': code,
@@ -731,6 +777,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
       if (isDefault != null) 'is_default': isDefault,
       if (isCollection != null) 'is_collection': isCollection,
       if (isArchived != null) 'is_archived': isArchived,
+      if (institution != null) 'institution': institution,
     });
   }
 
@@ -742,6 +789,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     Value<bool>? isDefault,
     Value<bool>? isCollection,
     Value<bool>? isArchived,
+    Value<String>? institution,
   }) {
     return ExpenseCategoriesCompanion(
       code: code ?? this.code,
@@ -751,6 +799,7 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
       isDefault: isDefault ?? this.isDefault,
       isCollection: isCollection ?? this.isCollection,
       isArchived: isArchived ?? this.isArchived,
+      institution: institution ?? this.institution,
     );
   }
 
@@ -778,6 +827,9 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
+    if (institution.present) {
+      map['institution'] = Variable<String>(institution.value);
+    }
     return map;
   }
 
@@ -790,7 +842,8 @@ class ExpenseCategoriesCompanion extends UpdateCompanion<ExpenseCategory> {
           ..write('colorHex: $colorHex, ')
           ..write('isDefault: $isDefault, ')
           ..write('isCollection: $isCollection, ')
-          ..write('isArchived: $isArchived')
+          ..write('isArchived: $isArchived, ')
+          ..write('institution: $institution')
           ..write(')'))
         .toString();
   }
@@ -8026,6 +8079,7 @@ typedef $$ExpenseCategoriesTableCreateCompanionBuilder =
       Value<bool> isDefault,
       Value<bool> isCollection,
       Value<bool> isArchived,
+      Value<String> institution,
     });
 typedef $$ExpenseCategoriesTableUpdateCompanionBuilder =
     ExpenseCategoriesCompanion Function({
@@ -8036,6 +8090,7 @@ typedef $$ExpenseCategoriesTableUpdateCompanionBuilder =
       Value<bool> isDefault,
       Value<bool> isCollection,
       Value<bool> isArchived,
+      Value<String> institution,
     });
 
 final class $$ExpenseCategoriesTableReferences
@@ -8205,6 +8260,11 @@ class $$ExpenseCategoriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$UsersTableFilterComposer get userCode {
     final $$UsersTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -8370,6 +8430,11 @@ class $$ExpenseCategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userCode {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8422,6 +8487,11 @@ class $$ExpenseCategoriesTableAnnotationComposer
 
   GeneratedColumn<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get institution => $composableBuilder(
+    column: $table.institution,
     builder: (column) => column,
   );
 
@@ -8598,6 +8668,7 @@ class $$ExpenseCategoriesTableTableManager
                 Value<bool> isDefault = const Value.absent(),
                 Value<bool> isCollection = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
+                Value<String> institution = const Value.absent(),
               }) => ExpenseCategoriesCompanion(
                 code: code,
                 userCode: userCode,
@@ -8606,6 +8677,7 @@ class $$ExpenseCategoriesTableTableManager
                 isDefault: isDefault,
                 isCollection: isCollection,
                 isArchived: isArchived,
+                institution: institution,
               ),
           createCompanionCallback:
               ({
@@ -8616,6 +8688,7 @@ class $$ExpenseCategoriesTableTableManager
                 Value<bool> isDefault = const Value.absent(),
                 Value<bool> isCollection = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
+                Value<String> institution = const Value.absent(),
               }) => ExpenseCategoriesCompanion.insert(
                 code: code,
                 userCode: userCode,
@@ -8624,6 +8697,7 @@ class $$ExpenseCategoriesTableTableManager
                 isDefault: isDefault,
                 isCollection: isCollection,
                 isArchived: isArchived,
+                institution: institution,
               ),
           withReferenceMapper: (p0) => p0
               .map(

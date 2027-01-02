@@ -57,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDefaultUser;
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,6 +137,11 @@ class AppDatabase extends _$AppDatabase {
           if (from < 8) {
             await customStatement(
               'ALTER TABLE expense_categories ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1));',
+            );
+          }
+          if (from < 9) {
+            await customStatement(
+              "ALTER TABLE expense_categories ADD COLUMN institution TEXT NOT NULL DEFAULT '';",
             );
           }
         },

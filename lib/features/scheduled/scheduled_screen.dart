@@ -51,7 +51,7 @@ class ScheduledScreen extends ConsumerWidget {
               Text(item.title, style: AppTypography.itemTitle),
               const SizedBox(height: 4),
               Text(
-                'Programado para ${DateFormatter.formatShortDate(item.scheduledDate)}.${item.installments > 1 ? ' (${item.installments}x no cartão)' : ''}',
+                'Programado para ${DateFormatter.formatDateTime(item.scheduledDate)}.${item.installments > 1 ? ' (${item.installments}x no cartão)' : ''}',
                 style: AppTypography.subtitle,
               ),
               const SizedBox(height: 14),
@@ -117,7 +117,6 @@ class ScheduledScreen extends ConsumerWidget {
     }
 
     final now = DateTime.now();
-    final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -242,7 +241,7 @@ class ScheduledScreen extends ConsumerWidget {
                   else
                     ...items.map((item) {
                       final isIncome = item.kind == RecurringKind.income;
-                      final isDue = !item.scheduledDate.isAfter(endOfToday);
+                      final isDue = !item.scheduledDate.isAfter(now);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Container(
@@ -289,7 +288,7 @@ class ScheduledScreen extends ConsumerWidget {
                                           style: AppTypography.itemTitle,
                                         ),
                                         Text(
-                                          '${DateFormatter.formatShortDate(item.scheduledDate)}'
+                                          '${DateFormatter.formatDateTime(item.scheduledDate)}'
                                           '${item.institution.isNotEmpty ? ' • ${item.institution}' : ''}'
                                           '${item.installments > 1 ? ' • ${item.installments}x' : ''}',
                                           style: AppTypography.subtitle,

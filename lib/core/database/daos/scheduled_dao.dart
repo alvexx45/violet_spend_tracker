@@ -11,6 +11,13 @@ class ScheduledDao extends DatabaseAccessor<AppDatabase>
     with _$ScheduledDaoMixin {
   ScheduledDao(super.db);
 
+  /// Retorna `true` quando a data/hora da transação está após a data/hora atual,
+  /// exigindo marcação automática como programada.
+  static bool shouldAutoSchedule(DateTime dateTime, {DateTime? now}) {
+    final reference = now ?? DateTime.now();
+    return dateTime.isAfter(reference);
+  }
+
   Stream<List<ScheduledTransaction>> watchPending(int userCode) {
     return (select(scheduledTransactions)
           ..where(
@@ -26,13 +33,12 @@ class ScheduledDao extends DatabaseAccessor<AppDatabase>
     DateTime? referenceDate,
   }) {
     final now = referenceDate ?? DateTime.now();
-    final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
     return (select(scheduledTransactions)
           ..where(
             (tbl) =>
                 tbl.userCode.equals(userCode) &
                 tbl.executed.equals(false) &
-                tbl.scheduledDate.isSmallerOrEqualValue(endOfDay),
+                tbl.scheduledDate.isSmallerOrEqualValue(now),
           )
           ..orderBy([(tbl) => OrderingTerm.asc(tbl.scheduledDate)]))
         .watch();

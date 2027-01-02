@@ -6,11 +6,19 @@ abstract final class DateFormatter {
   static final DateFormat _monthYear = DateFormat("MMMM 'de' yyyy", 'pt_BR');
   static final DateFormat _shortMonthYear = DateFormat('MMM/yy', 'pt_BR');
   static final DateFormat _shortMonth = DateFormat('MMM', 'pt_BR');
+  static final DateFormat _time = DateFormat('HH:mm', 'pt_BR');
   static final DateFormat _dateTime = DateFormat('dd/MM/yyyy HH:mm', 'pt_BR');
 
   static String formatShortDate(DateTime date) => _shortDate.format(date);
 
+  static String formatTime(DateTime date) => _time.format(date);
+
   static String formatDateTime(DateTime date) => _dateTime.format(date);
+
+  static String formatRelativeDateTime(DateTime date, {DateTime? now}) {
+    final relative = formatRelativeDate(date, now: now);
+    return '$relative, ${_time.format(date)}';
+  }
 
   /// Exibe "Hoje", "Ontem" ou a data abreviada em `pt_BR`.
   static String formatRelativeDate(DateTime date, {DateTime? now}) {

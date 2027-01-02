@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/categories_dao.dart';
 import '../../core/database/daos/recurring_dao.dart';
+import '../../core/database/daos/scheduled_dao.dart';
 import '../../core/database/enums.dart';
 import '../../core/database/models/financial_models.dart';
 import '../../core/database/providers/database_providers.dart';
@@ -37,6 +38,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
     this.initialCardCode,
     this.initialPaymentMethod,
     this.initialCategoryCode,
+    this.initialInstitution,
     this.lockToCollection = false,
     this.readOnly = false,
     this.initialRecurring = false,
@@ -49,6 +51,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
   final int? initialCardCode;
   final PaymentMethod? initialPaymentMethod;
   final int? initialCategoryCode;
+  final String? initialInstitution;
   final bool lockToCollection;
   final bool readOnly;
   final bool initialRecurring;
@@ -60,6 +63,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
     int? initialCardCode,
     PaymentMethod? initialPaymentMethod,
     int? initialCategoryCode,
+    String? initialInstitution,
     bool lockToCollection = false,
     bool readOnly = false,
     bool initialRecurring = false,
@@ -75,6 +79,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
         initialCardCode: initialCardCode,
         initialPaymentMethod: initialPaymentMethod,
         initialCategoryCode: initialCategoryCode,
+        initialInstitution: initialInstitution,
         lockToCollection: lockToCollection,
         readOnly: readOnly,
         initialRecurring: initialRecurring,
@@ -130,6 +135,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   int? _selectedSubcategoryCode;
   bool _isRecurring = false;
   bool _isScheduled = false;
+  bool _manualScheduled = false;
   bool _isSaving = false;
   bool _isArchivedCollection = false;
 
@@ -137,6 +143,11 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   bool get _isEditing =>
       widget.existingExpense != null || widget.existingIncome != null;
   bool get _isReadOnly => widget.readOnly || _isArchivedCollection;
+  bool get _isAutoScheduled =>
+      !_isEditing &&
+      !widget.initialRecurring &&
+      ScheduledDao.shouldAutoSchedule(_selectedDate);
+  bool get _effectiveScheduled => _isScheduled || _isAutoScheduled;
 
   @override
   void initState() {
@@ -153,7 +164,10 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     );
     _sourceController = TextEditingController(text: income?.source ?? '');
     _institutionController = TextEditingController(
-      text: income?.institution ?? expense?.institution ?? '',
+      text: income?.institution ??
+          expense?.institution ??
+          widget.initialInstitution ??
+          '',
     );
     _installmentsController = TextEditingController(text: '1');
 
@@ -166,6 +180,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _selectedSubcategoryCode = expense?.subcategoryCode;
     _isRecurring = widget.initialRecurring && !_isEditing;
     _isScheduled = widget.initialScheduled && !_isEditing && !_isRecurring;
+    _manualScheduled = _isScheduled;
 
     if (expense != null && expense.categoryCode != null) {
       unawaited(
@@ -209,6 +224,21 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     return parsed < 1 ? 1 : parsed;
   }
 
+  void _applySelectedDateTime(DateTime nextDateTime) {
+    final autoSchedule = !_isEditing &&
+        !widget.initialRecurring &&
+        ScheduledDao.shouldAutoSchedule(nextDateTime);
+    setState(() {
+      _selectedDate = nextDateTime;
+      if (autoSchedule) {
+        _isScheduled = true;
+        _isRecurring = false;
+      } else {
+        _isScheduled = _manualScheduled && !_isRecurring;
+      }
+    });
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -218,7 +248,39 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       locale: const Locale('pt', 'BR'),
     );
     if (picked != null) {
-      setState(() => _selectedDate = picked);
+      _applySelectedDateTime(
+        DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _selectedDate.hour,
+          _selectedDate.minute,
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_selectedDate),
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+    );
+    if (picked != null) {
+      _applySelectedDateTime(
+        DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          picked.hour,
+          picked.minute,
+        ),
+      );
     }
   }
 
@@ -325,6 +387,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           (_isExpense && _paymentMethod == PaymentMethod.creditCard)
               ? _parsedInstallments
               : 1;
+      final shouldSaveAsScheduled = _effectiveScheduled;
 
       if (_isExpense) {
         if (widget.existingExpense != null) {
@@ -339,7 +402,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             subcategoryCode: resolvedSubcategoryCode,
             institution: _institutionController.text,
           );
-        } else if (_isScheduled) {
+        } else if (shouldSaveAsScheduled) {
           await db.scheduledDao.createScheduledExpense(
             userCode: userCode,
             title: resolvedExpenseLabel,
@@ -406,7 +469,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             source: _sourceController.text,
             type: _typeController.text,
           );
-        } else if (_isScheduled) {
+        } else if (shouldSaveAsScheduled) {
           await db.scheduledDao.createScheduledIncome(
             userCode: userCode,
             title: _sourceController.text.trim(),
@@ -536,14 +599,14 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                 ? 'Editar despesa'
                 : (widget.lockToCollection
                     ? 'Nova despesa na coleção'
-                    : (_isScheduled
+                    : (_effectiveScheduled
                         ? 'Pagamento programado'
                         : (widget.initialRecurring
                             ? 'Nova despesa recorrente'
                             : 'Nova despesa'))))
             : (_isEditing
                 ? 'Editar receita'
-                : (_isScheduled
+                : (_effectiveScheduled
                     ? 'Receita programada'
                     : (widget.initialRecurring
                         ? 'Nova receita recorrente'
@@ -908,40 +971,83 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
               const SizedBox(height: 16),
               Text(
                 widget.initialRecurring
-                    ? 'Data da primeira confirmação'
-                    : 'Data do lançamento',
+                    ? 'Data e hora da primeira confirmação'
+                    : 'Data e hora do lançamento',
                 style: AppTypography.subtitle,
               ),
               const SizedBox(height: 8),
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceNeutral,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        LucideIcons.calendar,
-                        size: 18,
-                        color: AppColors.inkBlack,
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: InkWell(
+                      onTap: _pickDate,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 15,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceNeutral,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.calendar,
+                              size: 18,
+                              color: AppColors.inkBlack,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                DateFormatter.formatShortDate(_selectedDate),
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.itemTitle,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        DateFormatter.formatShortDate(_selectedDate),
-                        style: AppTypography.itemTitle,
-                      ),
-                      const Spacer(),
-                      Text('Alterar', style: AppTypography.sectionLink),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: InkWell(
+                      onTap: _pickTime,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 15,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceNeutral,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.clock,
+                              size: 18,
+                              color: AppColors.inkBlack,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                DateFormatter.formatTime(_selectedDate),
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.itemTitle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (!_isEditing) ...[
                 const SizedBox(height: 14),
@@ -983,10 +1089,15 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         value: _isRecurring,
                         activeTrackColor: AppColors.accentLime,
                         activeThumbColor: AppColors.inkBlack,
-                        onChanged: (value) => setState(() {
-                          _isRecurring = value;
-                          if (value) _isScheduled = false;
-                        }),
+                        onChanged: _isAutoScheduled
+                            ? null
+                            : (value) => setState(() {
+                                  _isRecurring = value;
+                                  if (value) {
+                                    _isScheduled = false;
+                                    _manualScheduled = false;
+                                  }
+                                }),
                       ),
                     ],
                   ),
@@ -998,7 +1109,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceNeutral,
+                    color: _isAutoScheduled
+                        ? AppColors.accentLimeSoft
+                        : AppColors.surfaceNeutral,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
@@ -1014,26 +1127,34 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Programar para a data',
+                              'Programar para a data e hora',
                               style: AppTypography.itemTitle,
                             ),
                             Text(
-                              'Fica agendado e só altera o saldo quando você efetivar.',
+                              _isAutoScheduled
+                                  ? 'Marcado automaticamente por estar após a data e hora atual.'
+                                  : 'Fica agendado e só altera o saldo quando você efetivar.',
                               style: AppTypography.subtitle.copyWith(
                                 fontSize: 12,
+                                color: _isAutoScheduled
+                                    ? AppColors.inkBlack
+                                    : AppColors.textSecondary,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Switch(
-                        value: _isScheduled,
+                        value: _effectiveScheduled,
                         activeTrackColor: AppColors.accentLime,
                         activeThumbColor: AppColors.inkBlack,
-                        onChanged: (value) => setState(() {
-                          _isScheduled = value;
-                          if (value) _isRecurring = false;
-                        }),
+                        onChanged: _isAutoScheduled
+                            ? null
+                            : (value) => setState(() {
+                                  _isScheduled = value;
+                                  _manualScheduled = value;
+                                  if (value) _isRecurring = false;
+                                }),
                       ),
                     ],
                   ),
@@ -1209,7 +1330,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                 PillActionButton(
                   label: _isEditing
                       ? 'Salvar alterações'
-                      : (_isScheduled
+                      : (_effectiveScheduled
                           ? 'Salvar agendamento'
                           : (widget.initialRecurring
                               ? 'Salvar recorrência'

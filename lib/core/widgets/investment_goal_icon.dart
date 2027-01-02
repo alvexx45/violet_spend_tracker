@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-
 /// Metadados dos ícones personalizados para metas de investimento,
 /// gerados na estética da logo do aplicativo.
 class GoalIconSpec {
@@ -81,23 +79,14 @@ class InvestmentGoalIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = goalIconSpecByKey(iconKey);
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(size * 0.30),
-        border: Border.all(
-          color: AppColors.inkBlack.withValues(alpha: 0.08),
-          width: 1,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
       child: Image.asset(
         spec.assetPath,
         width: size,
         height: size,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         cacheWidth: 256,
         filterQuality: FilterQuality.medium,
       ),

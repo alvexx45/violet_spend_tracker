@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:violet_spend_tracker/core/database/app_database.dart';
+import 'package:violet_spend_tracker/core/database/daos/scheduled_dao.dart';
 import 'package:violet_spend_tracker/core/database/enums.dart';
 import 'package:violet_spend_tracker/core/database/services/database_backup_service.dart';
 import 'package:violet_spend_tracker/core/utils/currency_formatter.dart';
@@ -790,6 +791,7 @@ void main() {
       final collectionCode = await db.categoriesDao.createCollection(
         userCode: userCode,
         name: 'Viagem Europa',
+        institution: 'Nubank',
         initialCategories: ['Passagem', 'Hotel'],
       );
 
@@ -799,6 +801,7 @@ void main() {
       final collectionGroup =
           allCats.firstWhere((g) => g.category.code == collectionCode);
       expect(collectionGroup.category.isCollection, isTrue);
+      expect(collectionGroup.category.institution, equals('Nubank'));
       expect(
         collectionGroup.subcategories.map((s) => s.name).toList(),
         containsAll(['Passagem', 'Hotel']),
@@ -943,6 +946,54 @@ void main() {
           .watchExpensesForCollection(collectionCode)
           .first;
       expect(remaining.length, equals(1));
+    });
+
+    test('marca automaticamente como programada quando data/hora está no futuro',
+        () async {
+      final now = DateTime(2027, 1, 2, 11, 10);
+      expect(
+        ScheduledDao.shouldAutoSchedule(
+          DateTime(2027, 1, 2, 11, 11),
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        ScheduledDao.shouldAutoSchedule(
+          DateTime(2027, 1, 2, 11, 10),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        ScheduledDao.shouldAutoSchedule(
+          DateTime(2027, 1, 2, 11, 9),
+          now: now,
+        ),
+        isFalse,
+      );
+
+      // Agendamento futuro no mesmo dia (15:00) não aparece como vencido às 11:10
+      await db.scheduledDao.createScheduledExpense(
+        userCode: userCode,
+        title: 'Consulta',
+        valueCents: 20000,
+        scheduledDate: DateTime(2027, 1, 2, 15, 0),
+        paymentMethod: PaymentMethod.pix,
+        institution: 'Nubank',
+      );
+      final dueAt1110 = await db.scheduledDao
+          .watchDueTodayOrOverdue(userCode, referenceDate: now)
+          .first;
+      expect(dueAt1110, isEmpty);
+
+      final dueAt1500 = await db.scheduledDao
+          .watchDueTodayOrOverdue(
+            userCode,
+            referenceDate: DateTime(2027, 1, 2, 15, 0),
+          )
+          .first;
+      expect(dueAt1500.length, equals(1));
     });
   });
 }

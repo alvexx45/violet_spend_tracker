@@ -39,6 +39,9 @@ class ExpenseCategories extends Table {
   /// Quando `true`, a coleção está arquivada e suas despesas ficam somente leitura.
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
 
+  /// Instituição financeira à qual esta coleção está vinculada (vazio para categorias padrão).
+  TextColumn get institution => text().withDefault(const Constant(''))();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
         {userCode, name},

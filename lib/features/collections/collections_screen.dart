@@ -14,6 +14,7 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../core/widgets/circular_icon_button.dart';
+import '../../core/widgets/institution_picker.dart';
 import '../../core/widgets/pill_action_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../categories/categories_sheet.dart';
@@ -29,6 +30,7 @@ class CollectionsScreen extends ConsumerStatefulWidget {
 class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
   final PageController _pageController = PageController();
   int _selectedIndex = 0;
+  String? _selectedInstitution;
   bool _showArchived = false;
   bool _isMonthlyScope = false; // false = Global, true = Mensal
   InvoicePeriod _selectedMonth = InvoicePeriod(
@@ -42,72 +44,99 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     super.dispose();
   }
 
-  Future<void> _showCreateCollectionDialog() async {
+  Future<void> _showCreateCollectionDialog({String initialInstitution = ''}) async {
     final nameController = TextEditingController();
     final subsController = TextEditingController();
+    var selectedInstitution = initialInstitution;
 
-    final result = await showDialog<({String name, List<String> categories})>(
+    final result = await showDialog<
+        ({String name, String institution, List<String> categories})>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text('Nova coleção', style: AppTypography.sectionTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Nome da coleção', style: AppTypography.subtitle),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: nameController,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: AppTypography.itemTitle,
-                  decoration: const InputDecoration(
-                    hintText: 'Ex.: Viagem, Reforma, Carro',
-                  ),
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: Text('Nova coleção', style: AppTypography.sectionTitle),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Nome da coleção', style: AppTypography.subtitle),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AppTypography.itemTitle,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex.: Viagem, Reforma, Carro',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    InstitutionPicker(
+                      label: 'Instituição financeira',
+                      selectedName: selectedInstitution,
+                      onSelected: (name) =>
+                          setDialogState(() => selectedInstitution = name),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Categorias exclusivas (separadas por vírgula)',
+                      style: AppTypography.subtitle,
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: subsController,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AppTypography.itemTitle,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex.: Passagem, Hotel, Alimentação',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Nas despesas globais, esta coleção aparece como categoria e seus itens como subcategorias.',
+                      style: AppTypography.subtitle.copyWith(fontSize: 12),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'Categorias exclusivas (separadas por vírgula)',
-                  style: AppTypography.subtitle,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text('Cancelar', style: AppTypography.sectionLink),
                 ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: subsController,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: AppTypography.itemTitle,
-                  decoration: const InputDecoration(
-                    hintText: 'Ex.: Passagem, Hotel, Alimentação',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Nas despesas globais, esta coleção aparece como categoria e seus itens como subcategorias.',
-                  style: AppTypography.subtitle.copyWith(fontSize: 12),
+                PillActionButton(
+                  label: 'Criar coleção',
+                  onPressed: () {
+                    final name = nameController.text.trim();
+                    if (name.isEmpty) return;
+                    if (selectedInstitution.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Selecione a instituição financeira da coleção.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    final subs = subsController.text
+                        .split(',')
+                        .map((s) => s.trim())
+                        .where((s) => s.isNotEmpty)
+                        .toList();
+                    Navigator.of(dialogContext).pop((
+                      name: name,
+                      institution: selectedInstitution.trim(),
+                      categories: subs,
+                    ));
+                  },
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('Cancelar', style: AppTypography.sectionLink),
-            ),
-            PillActionButton(
-              label: 'Criar coleção',
-              onPressed: () {
-                final name = nameController.text.trim();
-                if (name.isEmpty) return;
-                final subs = subsController.text
-                    .split(',')
-                    .map((s) => s.trim())
-                    .where((s) => s.isNotEmpty)
-                    .toList();
-                Navigator.of(dialogContext).pop((name: name, categories: subs));
-              },
-            ),
-          ],
+            );
+          },
         );
       },
     );
@@ -125,11 +154,13 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
       await db.categoriesDao.createCollection(
         userCode: userCode,
         name: result.name,
+        institution: result.institution,
         initialCategories: result.categories,
       );
-      if (mounted && _showArchived) {
+      if (mounted) {
         setState(() {
           _showArchived = false;
+          _selectedInstitution = result.institution;
           _selectedIndex = 0;
         });
       }
@@ -226,10 +257,41 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     final activeCollectionsAsync = ref.watch(expenseCollectionsProvider);
     final archivedCollectionsAsync =
         ref.watch(archivedExpenseCollectionsProvider);
+    final institutions =
+        ref.watch(userInstitutionsProvider).value ?? const <FinancialInstitution>[];
     final archivedCount = archivedCollectionsAsync.value?.length ?? 0;
 
     final collectionsAsync =
         _showArchived ? archivedCollectionsAsync : activeCollectionsAsync;
+    final rawList = collectionsAsync.value ?? const <CategoryWithSubcategories>[];
+
+    // Monta lista de instituições disponíveis para separar as coleções
+    final institutionNames = <String>[
+      for (final inst in institutions) inst.name,
+      for (final c in rawList)
+        if (c.category.institution.isNotEmpty &&
+            !institutions.any((i) => i.name == c.category.institution))
+          c.category.institution,
+    ];
+    final hasUnassigned = rawList.any((c) => c.category.institution.isEmpty);
+    const unassignedKey = '';
+    final allTabs = <String>[
+      ...institutionNames,
+      if (hasUnassigned) unassignedKey,
+    ];
+
+    String? effectiveInstitution = _selectedInstitution;
+    if (allTabs.isNotEmpty &&
+        (effectiveInstitution == null || !allTabs.contains(effectiveInstitution))) {
+      effectiveInstitution = allTabs.first;
+    }
+
+    Color institutionColorFor(String name) {
+      for (final inst in institutions) {
+        if (inst.name == name) return Color(inst.colorHex);
+      }
+      return AppColors.inkBlack;
+    }
 
     return SafeArea(
       bottom: false,
@@ -276,14 +338,85 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                       CircularIconButton(
                         icon: LucideIcons.plus,
                         tooltip: 'Nova coleção',
-                        onTap: () => unawaited(_showCreateCollectionDialog()),
+                        onTap: () => unawaited(
+                          _showCreateCollectionDialog(
+                            initialInstitution: effectiveInstitution ?? '',
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            if (allTabs.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: allTabs.map((instName) {
+                    final selected = instName == effectiveInstitution;
+                    final label =
+                        instName.isEmpty ? 'Sem instituição' : instName;
+                    final dotColor = instName.isEmpty
+                        ? AppColors.textSecondary
+                        : institutionColorFor(instName);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedInstitution = instName;
+                            _selectedIndex = 0;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: selected
+                                ? dotColor
+                                : AppColors.surfaceNeutral,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? (dotColor.computeLuminance() < 0.45
+                                          ? Colors.white
+                                          : AppColors.inkBlack)
+                                      : dotColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                label,
+                                style: AppTypography.button(
+                                  color: selected
+                                      ? (dotColor.computeLuminance() < 0.45
+                                          ? Colors.white
+                                          : AppColors.inkBlack)
+                                      : AppColors.inkBlack,
+                                ).copyWith(fontSize: 12.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
             collectionsAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
@@ -293,8 +426,21 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                 'Erro ao carregar coleções: $err',
                 style: AppTypography.subtitle,
               ),
-              data: (collections) {
+              data: (allCollections) {
+                final collections = effectiveInstitution == null
+                    ? allCollections
+                    : allCollections
+                        .where(
+                          (c) =>
+                              c.category.institution == effectiveInstitution,
+                        )
+                        .toList();
                 if (collections.isEmpty) {
+                  final instSuffix =
+                      (effectiveInstitution != null &&
+                              effectiveInstitution.isNotEmpty)
+                          ? ' em $effectiveInstitution'
+                          : '';
                   return Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
@@ -323,9 +469,10 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                         const SizedBox(height: 14),
                         Text(
                           _showArchived
-                              ? 'Nenhuma coleção arquivada'
-                              : 'Crie sua primeira coleção',
+                              ? 'Nenhuma coleção arquivada$instSuffix'
+                              : 'Nenhuma coleção$instSuffix',
                           style: AppTypography.sectionTitle,
+                          textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -339,8 +486,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                           const SizedBox(height: 18),
                           PillActionButton(
                             label: '+ Nova coleção',
-                            onPressed: () =>
-                                unawaited(_showCreateCollectionDialog()),
+                            onPressed: () => unawaited(
+                              _showCreateCollectionDialog(
+                                initialInstitution: effectiveInstitution ?? '',
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -459,6 +609,10 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
                                         context,
                                         initialCategoryCode:
                                             group.category.code,
+                                        initialInstitution:
+                                            group.category.institution.isNotEmpty
+                                                ? group.category.institution
+                                                : null,
                                         lockToCollection: true,
                                       ),
                                     ),
@@ -703,7 +857,7 @@ class _CollectionHeroCard extends ConsumerWidget {
                       style: AppTypography.sectionTitle.copyWith(color: fg),
                     ),
                     Text(
-                      '$scopeLabel • ${expenses.length} lançamentos',
+                      '${group.category.institution.isNotEmpty ? '${group.category.institution} • ' : ''}$scopeLabel • ${expenses.length} lançamentos',
                       style: AppTypography.subtitle.copyWith(
                         color: fg.withValues(alpha: 0.8),
                       ),
@@ -948,7 +1102,7 @@ class _CollectionDetailsBody extends ConsumerWidget {
                             style: AppTypography.itemTitle,
                           ),
                           Text(
-                            '${expense.paymentMethod.label} • ${DateFormatter.formatRelativeDate(expense.date)}',
+                            '${expense.paymentMethod.label} • ${DateFormatter.formatRelativeDateTime(expense.date)}',
                             style: AppTypography.subtitle,
                           ),
                         ],

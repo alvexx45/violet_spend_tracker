@@ -546,7 +546,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                                                           .itemTitle,
                                                     ),
                                                     Text(
-                                                      'Compra em ${DateFormatter.formatShortDate(expense.date)}',
+                                                      'Compra em ${DateFormatter.formatDateTime(expense.date)}',
                                                       style: AppTypography
                                                           .subtitle,
                                                     ),

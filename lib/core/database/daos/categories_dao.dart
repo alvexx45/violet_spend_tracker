@@ -165,6 +165,7 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
         c.is_default AS c_is_default,
         c.is_collection AS c_is_collection,
         c.is_archived AS c_is_archived,
+        c.institution AS c_institution,
         s.code AS s_code,
         s.name AS s_name
       FROM expense_categories c
@@ -192,6 +193,7 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
             isDefault: row.read<bool>('c_is_default'),
             isCollection: row.read<bool>('c_is_collection'),
             isArchived: row.read<bool>('c_is_archived'),
+            institution: row.read<String>('c_institution'),
           ),
         );
         subsByCategory.putIfAbsent(catCode, () => []);
@@ -235,6 +237,7 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
   Future<int> createCollection({
     required int userCode,
     required String name,
+    String institution = '',
     List<String> initialCategories = const [],
   }) async {
     final trimmed = name.trim();
@@ -259,6 +262,7 @@ class CategoriesDao extends DatabaseAccessor<AppDatabase>
           colorHex: freeColor,
           isDefault: const Value(false),
           isCollection: const Value(true),
+          institution: Value(institution.trim()),
         ),
       );
       for (final rawSub in initialCategories) {

@@ -41,7 +41,7 @@ class ActivityListTile extends StatelessWidget {
           : LucideIcons.arrowUpRight,
     };
 
-    final relativeDate = DateFormatter.formatRelativeDate(item.date);
+    final relativeDate = DateFormatter.formatRelativeDateTime(item.date);
     final formattedValue = hideAmount
         ? 'R\$ ••••'
         : CurrencyFormatter.formatCents(item.signedCents, signed: true);
